@@ -3,6 +3,7 @@ package org.example.service;
 import org.example.infrastructure.persistence.DatabaseConnection;
 import org.example.infrastructure.persistence.jdbc.JdbcAddressRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcCartRepository;
+import org.example.infrastructure.persistence.jdbc.JdbcCheckoutRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcCategoryRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcOrderRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcPaymentRepository;
@@ -17,6 +18,7 @@ import org.example.model.enums.OrderStatus;
 import org.example.model.enums.PaymentStatus;
 import org.example.model.exception.DomainException;
 import org.example.model.vo.Address;
+import org.example.model.vo.CartItem;
 import org.example.model.vo.Money;
 import org.example.repository.OrderRepository;
 import org.example.repository.PaymentRepository;
@@ -53,6 +55,9 @@ class OrderServiceTest {
 
     private final PaymentRepository paymentRepository =
             new JdbcPaymentRepository();
+
+    private final JdbcCheckoutRepository checkoutRepository =
+            new JdbcCheckoutRepository();
 
     private UserService userService;
     private CategoryService categoryService;
@@ -96,6 +101,7 @@ class OrderServiceTest {
                 userService,
                 cartService,
                 productService,
+                checkoutRepository,
                 orderRepository,
                 paymentRepository
         );
@@ -205,6 +211,11 @@ class OrderServiceTest {
 
         if (productId != null) {
             executeUpdate(
+                    "DELETE FROM stock_changes WHERE product_id = ?",
+                    productId
+            );
+
+            executeUpdate(
                     "DELETE FROM products WHERE id = ?",
                     productId
             );
@@ -277,6 +288,67 @@ class OrderServiceTest {
     }
 
     @Test
+    void checkoutFailureShouldRollbackStockHistoryAndCartChanges()
+            throws SQLException {
+        // First, complete a valid checkout.
+        cartService.addProduct(productId, ORDER_QUANTITY);
+
+        Order existingOrder = orderService.placeOrder(addressId);
+
+        int stockBeforeFailedCheckout =
+                productService.getProductById(productId)
+                        .getStockQuantity();
+
+        int historyCountBeforeFailedCheckout = queryInt(
+                "SELECT COUNT(*) FROM stock_changes WHERE product_id = ?",
+                productId
+        );
+
+        // Add the product again for another checkout attempt.
+        cartService.addProduct(productId, ORDER_QUANTITY);
+
+        var cartItems = cartService.getCartItems();
+
+        // Reusing the existing order ID forces the order INSERT to fail.
+        // This happens after the repository has already decreased stock.
+        Payment duplicatePayment = new Payment(
+                UUID.randomUUID().toString(),
+                existingOrder.getId(),
+                existingOrder.getTotalAmount()
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> checkoutRepository.completeCheckout(
+                        userId,
+                        cartItems,
+                        existingOrder,
+                        duplicatePayment
+                )
+        );
+
+        // Stock changes must have been rolled back.
+        assertEquals(
+                stockBeforeFailedCheckout,
+                productService.getProductById(productId)
+                        .getStockQuantity()
+        );
+
+        // The stock history INSERT must also have been rolled back.
+        assertEquals(
+                historyCountBeforeFailedCheckout,
+                queryInt(
+                        "SELECT COUNT(*) FROM stock_changes WHERE product_id = ?",
+                        productId
+                )
+        );
+
+        // The cart must remain unchanged because checkout did not complete.
+        assertFalse(cartService.isCartEmpty());
+        assertEquals(ORDER_QUANTITY, cartService.getTotalQuantity());
+    }
+
+    @Test
     void verifyPaymentShouldMarkPaymentAndOrderAsPaid() {
         cartService.addProduct(productId, ORDER_QUANTITY);
 
@@ -329,6 +401,25 @@ class OrderServiceTest {
                 OrderStatus.PENDING,
                 unchangedOrder.getStatus()
         );
+    }
+
+    private int queryInt(String sql, String value)
+            throws SQLException {
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement =
+                     connection.prepareStatement(sql)) {
+
+            statement.setString(1, value);
+
+            try (var result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new SQLException("Query returned no rows.");
+                }
+
+                return result.getInt(1);
+            }
+        }
     }
 
     private void executeUpdate(String sql, String value)

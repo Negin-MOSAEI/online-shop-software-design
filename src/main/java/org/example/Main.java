@@ -8,6 +8,7 @@ import org.example.infrastructure.persistence.jdbc.JdbcUserRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcCartRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcOrderRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcPaymentRepository;
+import org.example.infrastructure.persistence.jdbc.JdbcCheckoutRepository;
 import org.example.model.entity.Category;
 import org.example.model.entity.Product;
 import org.example.model.enums.UserRole;
@@ -52,6 +53,7 @@ public class Main {
                 userService,
                 cartService,
                 productService,
+                new JdbcCheckoutRepository(),
                 orderRepository,
                 paymentRepository
         );

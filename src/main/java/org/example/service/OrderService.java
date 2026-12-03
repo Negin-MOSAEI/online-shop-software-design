@@ -14,6 +14,7 @@ import org.example.model.vo.Money;
 import org.example.model.vo.OrderItem;
 import org.example.model.vo.PaymentTransaction;
 import org.example.model.vo.ShippingAddress;
+import org.example.repository.CheckoutRepository;
 import org.example.repository.OrderRepository;
 import org.example.repository.PaymentRepository;
 
@@ -26,6 +27,7 @@ public class OrderService {
     private final UserService userService;
     private final CartService cartService;
     private final ProductService productService;
+    private final CheckoutRepository checkoutRepository;
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
 
@@ -33,12 +35,14 @@ public class OrderService {
             UserService userService,
             CartService cartService,
             ProductService productService,
+            CheckoutRepository checkoutRepository,
             OrderRepository orderRepository,
             PaymentRepository paymentRepository
     ) {
         if (userService == null
                 || cartService == null
                 || productService == null
+                || checkoutRepository == null
                 || orderRepository == null
                 || paymentRepository == null) {
             throw new DomainException("Dependencies cannot be null.");
@@ -47,6 +51,7 @@ public class OrderService {
         this.userService = userService;
         this.cartService = cartService;
         this.productService = productService;
+        this.checkoutRepository = checkoutRepository;
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
     }
@@ -114,8 +119,6 @@ public class OrderService {
             ));
         }
 
-        productService.decreaseStockForOrder(cartItems);
-
         String orderId = UUID.randomUUID().toString();
 
         Order order = new Order(
@@ -131,10 +134,12 @@ public class OrderService {
                 order.getTotalAmount()
         );
 
-        orderRepository.save(order);
-        paymentRepository.save(payment);
-
-        cartService.clearCart();
+        checkoutRepository.completeCheckout(
+                user.getId(),
+                cartItems,
+                order,
+                payment
+        );
 
         return order;
     }
