@@ -17,6 +17,7 @@ import org.example.model.vo.ShippingAddress;
 import org.example.repository.CheckoutRepository;
 import org.example.repository.OrderRepository;
 import org.example.repository.PaymentRepository;
+import org.example.repository.PaymentConfirmationRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,7 @@ public class OrderService {
     private final CheckoutRepository checkoutRepository;
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
+    private final PaymentConfirmationRepository paymentConfirmationRepository;
 
     public OrderService(
             UserService userService,
@@ -37,14 +39,16 @@ public class OrderService {
             ProductService productService,
             CheckoutRepository checkoutRepository,
             OrderRepository orderRepository,
-            PaymentRepository paymentRepository
+            PaymentRepository paymentRepository,
+            PaymentConfirmationRepository paymentConfirmationRepository
     ) {
         if (userService == null
                 || cartService == null
                 || productService == null
                 || checkoutRepository == null
                 || orderRepository == null
-                || paymentRepository == null) {
+                || paymentRepository == null
+                || paymentConfirmationRepository == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
@@ -54,6 +58,7 @@ public class OrderService {
         this.checkoutRepository = checkoutRepository;
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
+        this.paymentConfirmationRepository = paymentConfirmationRepository;
     }
 
     // US 20 & US 22: Start checkout and calculate final amount by system
@@ -205,8 +210,7 @@ public class OrderService {
         payment.verifyTransaction(transaction);
         order.markPaid();
 
-        paymentRepository.update(payment);
-        orderRepository.update(order);
+        paymentConfirmationRepository.confirmPayment(payment, order);
 
         return payment;
     }
@@ -290,3 +294,4 @@ public class OrderService {
                         "Order not found: " + orderId));
     }
 }
+

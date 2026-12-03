@@ -9,6 +9,7 @@ import org.example.infrastructure.persistence.jdbc.JdbcCartRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcOrderRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcPaymentRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcCheckoutRepository;
+import org.example.infrastructure.persistence.jdbc.JdbcPaymentConfirmationRepository;
 import org.example.model.entity.Category;
 import org.example.model.entity.Product;
 import org.example.model.enums.UserRole;
@@ -55,7 +56,8 @@ public class Main {
                 productService,
                 new JdbcCheckoutRepository(),
                 orderRepository,
-                paymentRepository
+                paymentRepository,
+                new JdbcPaymentConfirmationRepository()
         );
 
         seedInitialData(
@@ -172,3 +174,4 @@ public class Main {
         }
     }
 }
+

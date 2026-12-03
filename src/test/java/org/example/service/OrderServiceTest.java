@@ -7,6 +7,7 @@ import org.example.infrastructure.persistence.jdbc.JdbcCheckoutRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcCategoryRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcOrderRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcPaymentRepository;
+import org.example.infrastructure.persistence.jdbc.JdbcPaymentConfirmationRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcProductRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcUserRepository;
 import org.example.model.entity.Category;
@@ -59,6 +60,9 @@ class OrderServiceTest {
     private final JdbcCheckoutRepository checkoutRepository =
             new JdbcCheckoutRepository();
 
+    private final JdbcPaymentConfirmationRepository paymentConfirmationRepository =
+            new JdbcPaymentConfirmationRepository();
+
     private UserService userService;
     private CategoryService categoryService;
     private ProductService productService;
@@ -103,7 +107,8 @@ class OrderServiceTest {
                 productService,
                 checkoutRepository,
                 orderRepository,
-                paymentRepository
+                paymentRepository,
+                paymentConfirmationRepository
         );
 
         // Create and log in a test customer.
@@ -380,6 +385,51 @@ class OrderServiceTest {
     }
 
     @Test
+    void paymentConfirmationFailureShouldRollbackPaymentChanges()
+            throws SQLException {
+        cartService.addProduct(productId, ORDER_QUANTITY);
+
+        Order order = orderService.placeOrder(addressId);
+
+        // Simulate another operation cancelling the order.
+        executeUpdate(
+                "UPDATE orders SET status = 'CANCELLED' WHERE id = ?",
+                order.getId()
+        );
+
+        Payment payment =
+                paymentRepository.findByOrderId(order.getId()).orElseThrow();
+
+        payment.verifyTransaction(
+                new org.example.model.vo.PaymentTransaction(
+                        "TX-ROLLBACK-" + UUID.randomUUID(),
+                        order.getTotalAmount()
+                )
+        );
+
+        // Payment update and transaction insertion happen before
+        // the guarded order update, which must fail for a cancelled order.
+        assertThrows(
+                IllegalStateException.class,
+                () -> paymentConfirmationRepository.confirmPayment(
+                        payment, order)
+        );
+
+        // The payment update must have been rolled back.
+        Payment unchangedPayment =
+                paymentRepository.findByOrderId(order.getId()).orElseThrow();
+
+        assertEquals(PaymentStatus.PENDING, unchangedPayment.getStatus());
+        assertTrue(unchangedPayment.getTransactions().isEmpty());
+
+        // The order remains cancelled.
+        Order unchangedOrder =
+                orderRepository.findById(order.getId()).orElseThrow();
+
+        assertEquals(OrderStatus.CANCELLED, unchangedOrder.getStatus());
+    }
+
+    @Test
     void recordFailedPaymentShouldKeepOrderUnpaid() {
         cartService.addProduct(productId, ORDER_QUANTITY);
 
@@ -434,3 +484,4 @@ class OrderServiceTest {
         }
     }
 }
+
