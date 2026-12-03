@@ -27,26 +27,45 @@ public class ProductService {
 
     private static final int MAX_SEARCH_KEYWORD_LENGTH = 100;
 
-    private final Map<String, List<Review>> reviewsByProductId = new LinkedHashMap<>();
+    private final org.example.repository.ReviewRepository reviewRepository;
     private final Map<String, List<StockChange>> stockHistoryByProductId = new LinkedHashMap<>();
 
     private final CategoryService categoryService;
     private final ProductRepository productRepository;
 
     public ProductService(CategoryService categoryService) {
-        this(categoryService, new InMemoryProductRepository());
+        this(
+                categoryService,
+                new InMemoryProductRepository(),
+                new org.example.infrastructure.persistence.memory.InMemoryReviewRepository()
+        );
     }
 
     public ProductService(
             CategoryService categoryService,
             ProductRepository productRepository) {
 
-        if (categoryService == null || productRepository == null) {
+        this(
+                categoryService,
+                productRepository,
+                new org.example.infrastructure.persistence.memory.InMemoryReviewRepository()
+        );
+    }
+
+    public ProductService(
+            CategoryService categoryService,
+            ProductRepository productRepository,
+            org.example.repository.ReviewRepository reviewRepository) {
+
+        if (categoryService == null
+                || productRepository == null
+                || reviewRepository == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
         this.categoryService = categoryService;
         this.productRepository = productRepository;
+        this.reviewRepository = reviewRepository;
     }
 
     public void addProduct(Product product) {
@@ -306,10 +325,10 @@ public class ProductService {
                 content
         );
 
-        List<Review> productReviews = reviewsByProductId
-                .computeIfAbsent(product.getId(), key -> new ArrayList<>());
+        reviewRepository.save(review);
 
-        productReviews.add(review);
+        List<Review> productReviews =
+                reviewRepository.findByProductId(product.getId());
 
         double average = productReviews.stream()
                 .mapToInt(item -> item.getContent().getRating())
@@ -327,9 +346,7 @@ public class ProductService {
     public List<Review> getProductReviews(String productId) {
         Product product = getProductByIdIncludingInactive(productId);
 
-        List<Review> reviews = reviewsByProductId.get(product.getId());
-
-        return reviews == null ? List.of() : List.copyOf(reviews);
+        return reviewRepository.findByProductId(product.getId());
     }
 
     // Section 11: Admin Product Management (US 33, US 34, US 35)
@@ -422,3 +439,4 @@ public class ProductService {
         }
     }
 }
+

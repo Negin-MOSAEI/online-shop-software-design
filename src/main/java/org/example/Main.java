@@ -42,7 +42,10 @@ public class Main {
                 new CategoryService(new JdbcCategoryRepository());
 
         ProductService productService = new ProductService(
-                categoryService, new JdbcProductRepository());
+                categoryService,
+                new JdbcProductRepository(),
+                new org.example.infrastructure.persistence.jdbc.JdbcReviewRepository()
+        );
 
         CartService cartService = new CartService(
                 userService,
@@ -174,4 +177,5 @@ public class Main {
         }
     }
 }
+
 
