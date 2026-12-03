@@ -6,12 +6,16 @@ import org.example.infrastructure.persistence.jdbc.JdbcCategoryRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcProductRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcUserRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcCartRepository;
+import org.example.infrastructure.persistence.jdbc.JdbcOrderRepository;
+import org.example.infrastructure.persistence.jdbc.JdbcPaymentRepository;
 import org.example.model.entity.Category;
 import org.example.model.entity.Product;
 import org.example.model.enums.UserRole;
 import org.example.model.vo.Address;
 import org.example.model.vo.Money;
 import org.example.repository.AddressRepository;
+import org.example.repository.OrderRepository;
+import org.example.repository.PaymentRepository;
 import org.example.repository.UserRepository;
 import org.example.service.*;
 
@@ -26,6 +30,8 @@ public class Main {
 
         UserRepository userRepository = new JdbcUserRepository();
         AddressRepository addressRepository = new JdbcAddressRepository();
+        OrderRepository orderRepository = new JdbcOrderRepository();
+        PaymentRepository paymentRepository = new JdbcPaymentRepository();
 
         UserService userService = new UserService(
                 userRepository, addressRepository);
@@ -43,7 +49,12 @@ public class Main {
         );
 
         OrderService orderService = new OrderService(
-                userService, cartService, productService);
+                userService,
+                cartService,
+                productService,
+                orderRepository,
+                paymentRepository
+        );
 
         seedInitialData(
                 userService,
