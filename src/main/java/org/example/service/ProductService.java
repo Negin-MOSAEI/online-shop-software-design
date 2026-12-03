@@ -30,6 +30,7 @@ public class ProductService {
     private final org.example.repository.ReviewRepository reviewRepository;
     private final org.example.repository.StockChangeRepository stockChangeRepository;
     private final org.example.repository.ProductInventoryRepository productInventoryRepository;
+    private final org.example.repository.ReviewSubmissionRepository reviewSubmissionRepository;
 
     private final CategoryService categoryService;
     private final ProductRepository productRepository;
@@ -91,11 +92,32 @@ public class ProductService {
             org.example.repository.StockChangeRepository stockChangeRepository,
             org.example.repository.ProductInventoryRepository productInventoryRepository) {
 
+        this(
+                categoryService,
+                productRepository,
+                reviewRepository,
+                stockChangeRepository,
+                productInventoryRepository,
+                new org.example.infrastructure.persistence.memory.InMemoryReviewSubmissionRepository(
+                        productRepository,
+                        reviewRepository)
+        );
+    }
+
+    public ProductService(
+            CategoryService categoryService,
+            ProductRepository productRepository,
+            org.example.repository.ReviewRepository reviewRepository,
+            org.example.repository.StockChangeRepository stockChangeRepository,
+            org.example.repository.ProductInventoryRepository productInventoryRepository,
+            org.example.repository.ReviewSubmissionRepository reviewSubmissionRepository) {
+
         if (categoryService == null
                 || productRepository == null
                 || reviewRepository == null
                 || stockChangeRepository == null
-                || productInventoryRepository == null) {
+                || productInventoryRepository == null
+                || reviewSubmissionRepository == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
@@ -104,6 +126,7 @@ public class ProductService {
         this.reviewRepository = reviewRepository;
         this.stockChangeRepository = stockChangeRepository;
         this.productInventoryRepository = productInventoryRepository;
+        this.reviewSubmissionRepository = reviewSubmissionRepository;
     }
 
     public void addProduct(Product product) {
@@ -341,13 +364,12 @@ public class ProductService {
             String comment, boolean hasPurchasedProduct) {
 
         if (user == null) {
-            throw new DomainException(
-                    "User must be logged in to submit a review.");
+            throw new DomainException("User must be logged in to add a review.");
         }
 
         if (!hasPurchasedProduct) {
             throw new DomainException(
-                    "Only customers who have purchased this product can review or rate it.");
+                    "You can only review products you have purchased.");
         }
 
         Product product = getProductById(productId);
@@ -360,20 +382,7 @@ public class ProductService {
                 content
         );
 
-        reviewRepository.save(review);
-
-        List<Review> productReviews =
-                reviewRepository.findByProductId(product.getId());
-
-        double average = productReviews.stream()
-                .mapToInt(item -> item.getContent().getRating())
-                .average()
-                .orElse(0.0);
-
-        double roundedAverage = Math.round(average * 100.0) / 100.0;
-
-        product.updateRatingSummary(roundedAverage, productReviews.size());
-        productRepository.update(product);
+        reviewSubmissionRepository.saveReviewAndUpdateRating(review);
 
         return review;
     }
@@ -483,6 +492,7 @@ public class ProductService {
         }
     }
 }
+
 
 
 
