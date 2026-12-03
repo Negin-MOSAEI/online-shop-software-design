@@ -25,6 +25,29 @@ ALTER TABLE users
 ADD CONSTRAINT chk_users_role
 CHECK (role IN ('CUSTOMER', 'ADMIN'));
 
+-- Email and phone number are optional individually.
+-- At least one of them must be provided.
+
+ALTER TABLE users
+ALTER COLUMN email DROP NOT NULL;
+
+ALTER TABLE users
+ALTER COLUMN phone_number DROP NOT NULL;
+
+ALTER TABLE users
+ADD CONSTRAINT chk_users_email_or_phone
+CHECK (
+    (
+        email IS NOT NULL
+        AND BTRIM(email) <> ''
+    )
+    OR
+    (
+        phone_number IS NOT NULL
+        AND BTRIM(phone_number) <> ''
+    )
+);
+
 
 -- Validate postal codes in existing user addresses.
 -- A postal code must contain exactly 10 digits.
