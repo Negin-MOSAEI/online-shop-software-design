@@ -3,6 +3,7 @@ package org.example;
 import org.example.cli.*;
 import org.example.infrastructure.persistence.jdbc.JdbcAddressRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcCategoryRepository;
+import org.example.infrastructure.persistence.jdbc.JdbcProductRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcUserRepository;
 import org.example.model.entity.Category;
 import org.example.model.entity.Product;
@@ -31,9 +32,12 @@ public class Main {
         CategoryService categoryService =
                 new CategoryService(new JdbcCategoryRepository());
 
-        ProductService productService = new ProductService(categoryService);
+        ProductService productService = new ProductService(
+                categoryService, new JdbcProductRepository());
+
         CartService cartService = new CartService(
                 userService, productService);
+
         OrderService orderService = new OrderService(
                 userService, cartService, productService);
 
@@ -46,11 +50,15 @@ public class Main {
         );
 
         UserCli userCli = new UserCli(userService, input, printer);
+
         ProductCli productCli = new ProductCli(
                 productService, userService, orderService, input, printer);
+
         CategoryCli categoryCli = new CategoryCli(
                 categoryService, productService, input, printer);
+
         CartCli cartCli = new CartCli(cartService, input, printer);
+
         OrderCli orderCli = new OrderCli(
                 orderService, userService, input, printer);
 
@@ -118,24 +126,32 @@ public class Main {
                     "Headphones and speakers"));
         }
 
-        productService.addProduct(new Product(
-                "P-101", "MacBook Air M3",
-                "13-inch Apple Silicon laptop, 16GB RAM",
-                "Apple", Money.of("1250.00"), "CAT-1", 10));
+        if (productService.findProductById("P-101").isEmpty()) {
+            productService.addProduct(new Product(
+                    "P-101", "MacBook Air M3",
+                    "13-inch Apple Silicon laptop, 16GB RAM",
+                    "Apple", Money.of("1250.00"), "CAT-1", 10));
+        }
 
-        productService.addProduct(new Product(
-                "P-102", "ThinkPad X1 Carbon",
-                "Business ultrabook, Intel Core Ultra 7",
-                "Lenovo", Money.of("1400.00"), "CAT-1", 5));
+        if (productService.findProductById("P-102").isEmpty()) {
+            productService.addProduct(new Product(
+                    "P-102", "ThinkPad X1 Carbon",
+                    "Business ultrabook, Intel Core Ultra 7",
+                    "Lenovo", Money.of("1400.00"), "CAT-1", 5));
+        }
 
-        productService.addProduct(new Product(
-                "P-201", "Galaxy S24 Ultra",
-                "Flagship smartphone with S-Pen, 256GB",
-                "Samsung", Money.of("1100.00"), "CAT-2", 15));
+        if (productService.findProductById("P-201").isEmpty()) {
+            productService.addProduct(new Product(
+                    "P-201", "Galaxy S24 Ultra",
+                    "Flagship smartphone with S-Pen, 256GB",
+                    "Samsung", Money.of("1100.00"), "CAT-2", 15));
+        }
 
-        productService.addProduct(new Product(
-                "P-301", "WH-1000XM5",
-                "Wireless noise-canceling headphones",
-                "Sony", Money.of("350.00"), "CAT-3", 20));
+        if (productService.findProductById("P-301").isEmpty()) {
+            productService.addProduct(new Product(
+                    "P-301", "WH-1000XM5",
+                    "Wireless noise-canceling headphones",
+                    "Sony", Money.of("350.00"), "CAT-3", 20));
+        }
     }
 }

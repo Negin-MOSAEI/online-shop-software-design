@@ -95,10 +95,7 @@ public class OrderService {
                     cartItem.getQuantity()));
         }
 
-        for (CartItem cartItem : cartItems) {
-            Product product = requireProductService().getProductById(cartItem.getProductId());
-            product.changeStock(-cartItem.getQuantity());
-        }
+        requireProductService().decreaseStockForOrder(cartItems);
 
         String orderId = "ORD-" + (ordersById.size() + 1001);
         Order order = new Order(orderId, user.getId(), orderItems, new ShippingAddress(selectedAddress));
