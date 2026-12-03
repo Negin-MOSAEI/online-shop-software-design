@@ -47,7 +47,8 @@ public class Main {
                 new org.example.infrastructure.persistence.jdbc.JdbcReviewRepository(),
                 new org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository(),
                 new org.example.infrastructure.persistence.jdbc.JdbcProductInventoryRepository(),
-                new org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository()
+                new org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository(),
+                orderRepository::hasUserPurchasedProduct
         );
 
         CartService cartService = new CartService(
@@ -180,6 +181,7 @@ public class Main {
         }
     }
 }
+
 
 
 

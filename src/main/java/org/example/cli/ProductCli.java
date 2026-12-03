@@ -174,11 +174,10 @@ public class ProductCli {
         }
         User user = userService.getCurrentUser();
         String productId = input.readLine("Product ID: ");
-        boolean purchased = orderService.hasUserPurchasedProduct(user.getId(), productId);
         int rating = input.readInt("Rating (1 to 5): ");
         String comment = input.readLine("Review comment: ");
 
-        productService.addReview(user, productId, rating, comment, purchased);
+        productService.addReview(user, productId, rating, comment);
         printer.printSuccess("Your review and rating have been submitted.");
     }
 
@@ -316,3 +315,4 @@ public class ProductCli {
         }
     }
 }
+

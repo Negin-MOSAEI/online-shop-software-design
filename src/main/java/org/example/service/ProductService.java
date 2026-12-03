@@ -31,6 +31,7 @@ public class ProductService {
     private final org.example.repository.StockChangeRepository stockChangeRepository;
     private final org.example.repository.ProductInventoryRepository productInventoryRepository;
     private final org.example.repository.ReviewSubmissionRepository reviewSubmissionRepository;
+    private final ProductPurchaseVerifier purchaseVerifier;
 
     private final CategoryService categoryService;
     private final ProductRepository productRepository;
@@ -112,12 +113,33 @@ public class ProductService {
             org.example.repository.ProductInventoryRepository productInventoryRepository,
             org.example.repository.ReviewSubmissionRepository reviewSubmissionRepository) {
 
+        this(
+                categoryService,
+                productRepository,
+                reviewRepository,
+                stockChangeRepository,
+                productInventoryRepository,
+                reviewSubmissionRepository,
+                (userId, productId) -> false
+        );
+    }
+
+    public ProductService(
+            CategoryService categoryService,
+            ProductRepository productRepository,
+            org.example.repository.ReviewRepository reviewRepository,
+            org.example.repository.StockChangeRepository stockChangeRepository,
+            org.example.repository.ProductInventoryRepository productInventoryRepository,
+            org.example.repository.ReviewSubmissionRepository reviewSubmissionRepository,
+            ProductPurchaseVerifier purchaseVerifier) {
+
         if (categoryService == null
                 || productRepository == null
                 || reviewRepository == null
                 || stockChangeRepository == null
                 || productInventoryRepository == null
-                || reviewSubmissionRepository == null) {
+                || reviewSubmissionRepository == null
+                || purchaseVerifier == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
@@ -127,6 +149,7 @@ public class ProductService {
         this.stockChangeRepository = stockChangeRepository;
         this.productInventoryRepository = productInventoryRepository;
         this.reviewSubmissionRepository = reviewSubmissionRepository;
+        this.purchaseVerifier = purchaseVerifier;
     }
 
     public void addProduct(Product product) {
@@ -360,14 +383,13 @@ public class ProductService {
     // Section 10: Reviews and Ratings (US 30, US 31, US 32)
 
     public Review addReview(
-            User user, String productId, int rating,
-            String comment, boolean hasPurchasedProduct) {
+            User user, String productId, int rating, String comment) {
 
         if (user == null) {
             throw new DomainException("User must be logged in to add a review.");
         }
 
-        if (!hasPurchasedProduct) {
+        if (!purchaseVerifier.hasPurchased(user.getId(), productId)) {
             throw new DomainException(
                     "You can only review products you have purchased.");
         }
@@ -492,6 +514,7 @@ public class ProductService {
         }
     }
 }
+
 
 
 

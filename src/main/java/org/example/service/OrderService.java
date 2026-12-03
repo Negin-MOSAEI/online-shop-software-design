@@ -247,14 +247,7 @@ public class OrderService {
 
     // Helper for US 30 & US 31: Check if user has purchased and paid for a product
     public boolean hasUserPurchasedProduct(String userId, String productId) {
-        if (userId == null || userId.isBlank()
-                || productId == null || productId.isBlank()) {
-            return false;
-        }
-
-        return orderRepository.findByUserId(userId.trim()).stream()
-                .filter(Order::isPaid)
-                .anyMatch(order -> order.containsProduct(productId.trim()));
+        return orderRepository.hasUserPurchasedProduct(userId, productId);
     }
 
     // US 36: Admin order management and filtering by status
@@ -294,4 +287,5 @@ public class OrderService {
                         "Order not found: " + orderId));
     }
 }
+
 
