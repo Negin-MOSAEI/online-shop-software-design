@@ -11,8 +11,7 @@ import org.example.model.vo.ContactInfo;
 import org.example.repository.AddressRepository;
 import org.example.repository.UserRepository;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +24,8 @@ public class UserService {
     private final UserRepository userRepository;
     private final AddressRepository addressRepository;
     private final Map<String, String> resetTokens = new HashMap<>();
+    private final org.example.security.PasswordHasher passwordHasher =
+            new org.example.security.PasswordHasher();
 
     private User currentUser;
 
@@ -113,6 +114,12 @@ public class UserService {
                 || !verifyPassword(password, user.getPasswordHash())) {
             throw new DomainException(
                     "Invalid email/phone or password.");
+        }
+
+        // Upgrade legacy SHA-256 hashes after a successful login.
+        if (passwordHasher.needsUpgrade(user.getPasswordHash())) {
+            user.changePasswordHash(hashPassword(password));
+            userRepository.update(user);
         }
 
         loadAddresses(user);
@@ -312,28 +319,11 @@ public class UserService {
                     "Password must be at least 8 characters.");
         }
 
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest(
-                    password.getBytes(StandardCharsets.UTF_8));
-
-            StringBuilder result = new StringBuilder();
-
-            for (byte value : digest) {
-                result.append(String.format("%02x", value));
-            }
-
-            return result.toString();
-
-        } catch (Exception e) {
-            throw new DomainException("Hashing failed.", e);
-        }
+        return passwordHasher.hash(password);
     }
 
     private boolean verifyPassword(String password, String stored) {
-        if (password == null || stored == null) {
-            return false;
-        }
-        return hashPassword(password).equals(stored);
+        return passwordHasher.verify(password, stored);
     }
 }
+
