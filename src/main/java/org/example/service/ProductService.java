@@ -28,7 +28,7 @@ public class ProductService {
     private static final int MAX_SEARCH_KEYWORD_LENGTH = 100;
 
     private final org.example.repository.ReviewRepository reviewRepository;
-    private final Map<String, List<StockChange>> stockHistoryByProductId = new LinkedHashMap<>();
+    private final org.example.repository.StockChangeRepository stockChangeRepository;
 
     private final CategoryService categoryService;
     private final ProductRepository productRepository;
@@ -57,15 +57,32 @@ public class ProductService {
             ProductRepository productRepository,
             org.example.repository.ReviewRepository reviewRepository) {
 
+        this(
+                categoryService,
+                productRepository,
+                reviewRepository,
+                new org.example.infrastructure.persistence.memory.InMemoryStockChangeRepository(
+                        productRepository)
+        );
+    }
+
+    public ProductService(
+            CategoryService categoryService,
+            ProductRepository productRepository,
+            org.example.repository.ReviewRepository reviewRepository,
+            org.example.repository.StockChangeRepository stockChangeRepository) {
+
         if (categoryService == null
                 || productRepository == null
-                || reviewRepository == null) {
+                || reviewRepository == null
+                || stockChangeRepository == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
         this.categoryService = categoryService;
         this.productRepository = productRepository;
         this.reviewRepository = reviewRepository;
+        this.stockChangeRepository = stockChangeRepository;
     }
 
     public void addProduct(Product product) {
@@ -278,25 +295,22 @@ public class ProductService {
         ensureAdmin(admin);
 
         Product product = getProductByIdIncludingInactive(productId);
-        product.changeStock(delta);
-        productRepository.update(product);
 
-        StockChange change = new StockChange(product.getId(), delta, reason);
+        // Validate the reason and delta before changing the product object.
+        StockChange change = new StockChange(
+                product.getId(), delta, reason);
 
-        stockHistoryByProductId
-                .computeIfAbsent(product.getId(), key -> new ArrayList<>())
-                .add(change);
+        // Stock and its history are persisted together by the repository.
+        stockChangeRepository.changeStock(product, change);
 
         return change;
     }
 
     public List<StockChange> getStockHistory(User admin, String productId) {
         ensureAdmin(admin);
-        getProductByIdIncludingInactive(productId);
+        Product product = getProductByIdIncludingInactive(productId);
 
-        List<StockChange> history = stockHistoryByProductId.get(productId);
-
-        return history == null ? List.of() : List.copyOf(history);
+        return stockChangeRepository.findByProductId(product.getId());
     }
 
     // Section 10: Reviews and Ratings (US 30, US 31, US 32)
@@ -365,10 +379,11 @@ public class ProductService {
         addProduct(product);
 
         if (stockQuantity > 0) {
-            stockHistoryByProductId
-                    .computeIfAbsent(product.getId(), key -> new ArrayList<>())
-                    .add(new StockChange(
-                            product.getId(), stockQuantity, "Initial inventory"));
+            stockChangeRepository.record(
+                    new StockChange(
+                            product.getId(),
+                            stockQuantity,
+                            "Initial inventory"));
         }
 
         return product;
@@ -395,9 +410,8 @@ public class ProductService {
             if (delta != 0) {
                 product.changeStock(delta);
 
-                stockHistoryByProductId
-                        .computeIfAbsent(product.getId(), key -> new ArrayList<>())
-                        .add(new StockChange(
+                stockChangeRepository.record(
+                        new StockChange(
                                 product.getId(), delta, "Admin product update"));
             }
         }
@@ -439,4 +453,6 @@ public class ProductService {
         }
     }
 }
+
+
 
