@@ -5,7 +5,7 @@ import org.example.infrastructure.persistence.jdbc.JdbcAddressRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcCategoryRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcProductRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcUserRepository;
-import org.example.infrastructure.persistence.memory.InMemoryCartRepository;
+import org.example.infrastructure.persistence.jdbc.JdbcCartRepository;
 import org.example.model.entity.Category;
 import org.example.model.entity.Product;
 import org.example.model.enums.UserRole;
@@ -39,7 +39,7 @@ public class Main {
         CartService cartService = new CartService(
                 userService,
                 productService,
-                new InMemoryCartRepository()
+                new JdbcCartRepository()
         );
 
         OrderService orderService = new OrderService(
