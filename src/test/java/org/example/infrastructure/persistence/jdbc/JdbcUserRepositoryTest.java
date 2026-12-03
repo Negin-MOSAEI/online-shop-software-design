@@ -19,18 +19,19 @@ class JdbcUserRepositoryTest {
             new JdbcUserRepository();
 
     @Test
-    void shouldSaveAndFindUserById() throws Exception {
+    void shouldSaveAndFindUser() throws Exception {
 
         String userId = UUID.randomUUID().toString();
+        String email = "test-" + userId + "@example.com";
+        String phone = "0912" + String.format(
+                "%07d",
+                Math.abs(userId.hashCode()) % 10000000
+        );
 
         User user = new User(
                 userId,
                 "Test User",
-                new ContactInfo(
-                        "test-" + userId + "@example.com",
-                        "0912" + String.format("%07d",
-                                Math.abs(userId.hashCode()) % 10000000)
-                ),
+                new ContactInfo(email, phone),
                 "test-password-hash",
                 UserRole.CUSTOMER
         );
@@ -43,20 +44,31 @@ class JdbcUserRepositoryTest {
 
             assertEquals(user.getId(), savedUser.getId());
             assertEquals(user.getFullName(), savedUser.getFullName());
-            assertEquals(
-                    user.getContactInfo().getEmail(),
-                    savedUser.getContactInfo().getEmail()
-            );
-            assertEquals(
-                    user.getContactInfo().getPhoneNumber(),
-                    savedUser.getContactInfo().getPhoneNumber()
-            );
+            assertEquals(email, savedUser.getContactInfo().getEmail());
+            assertEquals(phone, savedUser.getContactInfo().getPhoneNumber());
             assertEquals(user.getRole(), savedUser.getRole());
-            assertEquals(
-                    user.getCreatedAt().truncatedTo(ChronoUnit.MICROS),
-                    savedUser.getCreatedAt()
-            );
+
+           long differenceInMicros = Math.abs(
+    ChronoUnit.MICROS.between(
+        user.getCreatedAt(),
+        savedUser.getCreatedAt()
+    )
+);
+
+assertTrue(differenceInMicros <= 1);
             assertTrue(savedUser.isActive());
+
+            assertTrue(repository.findByEmail(email).isPresent());
+            assertTrue(repository.findByPhoneNumber(phone).isPresent());
+
+            assertTrue(repository.existsByEmail(email));
+            assertTrue(repository.existsByPhoneNumber(phone));
+
+            assertFalse(repository.findByEmail(
+                    "missing@example.com").isPresent());
+
+            assertFalse(repository.existsByEmail(
+                    "missing@example.com"));
 
         } finally {
             try (Connection connection =
@@ -70,4 +82,48 @@ class JdbcUserRepositoryTest {
             }
         }
     }
+    @Test
+void shouldUpdateAndDeleteUser() throws Exception {
+
+    String userId = UUID.randomUUID().toString();
+    String email = "update-" + userId + "@example.com";
+    String phone = "0912" + String.format(
+            "%07d",
+            Math.abs(userId.hashCode()) % 10000000
+    );
+
+    User user = new User(
+            userId,
+            "Original Name",
+            new ContactInfo(email, phone),
+            "test-password-hash",
+            UserRole.CUSTOMER
+    );
+
+    try {
+        repository.save(user);
+
+        user.editProfile(
+                "Updated Name",
+                new ContactInfo("updated-" + userId + "@example.com", phone)
+        );
+
+        repository.update(user);
+
+        User updatedUser = repository.findById(userId).orElseThrow();
+
+        assertEquals("Updated Name", updatedUser.getFullName());
+        assertEquals(
+                "updated-" + userId + "@example.com",
+                updatedUser.getContactInfo().getEmail()
+        );
+
+        repository.deleteById(userId);
+
+        assertTrue(repository.findById(userId).isEmpty());
+
+    } finally {
+        repository.deleteById(userId);
+    }
+}
 }

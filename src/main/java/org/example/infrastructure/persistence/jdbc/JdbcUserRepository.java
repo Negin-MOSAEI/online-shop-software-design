@@ -11,7 +11,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.Locale;
 
 public class JdbcUserRepository implements UserRepository {
 
@@ -46,17 +49,38 @@ public class JdbcUserRepository implements UserRepository {
 
     @Override
     public Optional<User> findById(String id) {
+        return findByField("id", id);
+    }
+
+    @Override
+    public Optional<User> findByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return Optional.empty();
+        }
+        return findByField("email", email.trim().toLowerCase(Locale.ROOT));
+    }
+
+    @Override
+    public Optional<User> findByPhoneNumber(String phoneNumber) {
+        if (phoneNumber == null || phoneNumber.isBlank()) {
+            return Optional.empty();
+        }
+        return findByField("phone_number", phoneNumber.trim());
+    }
+
+    private Optional<User> findByField(String column, String value) {
+        // column is always supplied internally, never from user input.
         String sql = """
                 SELECT id, full_name, email, phone_number,
                        password_hash, role, created_at, active
                 FROM users
-                WHERE id = ?
-                """;
+                WHERE %s = ?
+                """.formatted(column);
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(1, id);
+            statement.setString(1, value);
 
             try (ResultSet result = statement.executeQuery()) {
                 if (result.next()) {
@@ -67,6 +91,116 @@ public class JdbcUserRepository implements UserRepository {
 
         } catch (SQLException e) {
             throw new IllegalStateException("Could not find user.", e);
+        }
+    }
+
+    @Override
+    public boolean existsByEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return false;
+        }
+        return existsByField("email", email.trim().toLowerCase(Locale.ROOT));
+    }
+
+    @Override
+    public boolean existsByPhoneNumber(String phoneNumber) {
+        if (phoneNumber == null || phoneNumber.isBlank()) {
+            return false;
+        }
+        return existsByField("phone_number", phoneNumber.trim());
+    }
+
+    private boolean existsByField(String column, String value) {
+        // column is always supplied internally, never from user input.
+        String sql = "SELECT EXISTS (SELECT 1 FROM users WHERE "
+                + column + " = ?)";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, value);
+
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return result.getBoolean(1);
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not check user existence.", e);
+        }
+    }
+
+    @Override
+    public List<User> findAll() {
+        String sql = """
+                SELECT id, full_name, email, phone_number,
+                       password_hash, role, created_at, active
+                FROM users
+                ORDER BY created_at
+                """;
+
+        List<User> users = new ArrayList<>();
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet result = statement.executeQuery()) {
+
+            while (result.next()) {
+                users.add(mapUser(result));
+            }
+
+            return users;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not retrieve users.", e);
+        }
+    }
+
+    @Override
+    public void update(User user) {
+        String sql = """
+                UPDATE users
+                SET full_name = ?,
+                    email = ?,
+                    phone_number = ?,
+                    password_hash = ?,
+                    active = ?
+                WHERE id = ?
+                """;
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, user.getFullName());
+            statement.setString(2, user.getContactInfo().getEmail());
+            statement.setString(3, user.getContactInfo().getPhoneNumber());
+            statement.setString(4, user.getPasswordHash());
+            statement.setBoolean(5, user.isActive());
+            statement.setString(6, user.getId());
+
+            int affectedRows = statement.executeUpdate();
+
+            if (affectedRows == 0) {
+                throw new IllegalStateException("User not found for update.");
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not update user.", e);
+        }
+    }
+
+    @Override
+    public void deleteById(String id) {
+        String sql = "DELETE FROM users WHERE id = ?";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, id);
+            statement.executeUpdate();
+
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not delete user.", e);
         }
     }
 
@@ -90,40 +224,5 @@ public class JdbcUserRepository implements UserRepository {
         }
 
         return user;
-    }
-
-    @Override
-    public Optional<User> findByEmail(String email) {
-        throw new UnsupportedOperationException("Not implemented yet.");
-    }
-
-    @Override
-    public Optional<User> findByPhoneNumber(String phoneNumber) {
-        throw new UnsupportedOperationException("Not implemented yet.");
-    }
-
-    @Override
-    public boolean existsByEmail(String email) {
-        throw new UnsupportedOperationException("Not implemented yet.");
-    }
-
-    @Override
-    public boolean existsByPhoneNumber(String phoneNumber) {
-        throw new UnsupportedOperationException("Not implemented yet.");
-    }
-
-    @Override
-    public java.util.List<User> findAll() {
-        throw new UnsupportedOperationException("Not implemented yet.");
-    }
-
-    @Override
-    public void update(User user) {
-        throw new UnsupportedOperationException("Not implemented yet.");
-    }
-
-    @Override
-    public void deleteById(String id) {
-        throw new UnsupportedOperationException("Not implemented yet.");
     }
 }
