@@ -29,6 +29,7 @@ public class ProductService {
 
     private final org.example.repository.ReviewRepository reviewRepository;
     private final org.example.repository.StockChangeRepository stockChangeRepository;
+    private final org.example.repository.ProductInventoryRepository productInventoryRepository;
 
     private final CategoryService categoryService;
     private final ProductRepository productRepository;
@@ -72,10 +73,29 @@ public class ProductService {
             org.example.repository.ReviewRepository reviewRepository,
             org.example.repository.StockChangeRepository stockChangeRepository) {
 
+        this(
+                categoryService,
+                productRepository,
+                reviewRepository,
+                stockChangeRepository,
+                new org.example.infrastructure.persistence.memory.InMemoryProductInventoryRepository(
+                        productRepository,
+                        stockChangeRepository)
+        );
+    }
+
+    public ProductService(
+            CategoryService categoryService,
+            ProductRepository productRepository,
+            org.example.repository.ReviewRepository reviewRepository,
+            org.example.repository.StockChangeRepository stockChangeRepository,
+            org.example.repository.ProductInventoryRepository productInventoryRepository) {
+
         if (categoryService == null
                 || productRepository == null
                 || reviewRepository == null
-                || stockChangeRepository == null) {
+                || stockChangeRepository == null
+                || productInventoryRepository == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
@@ -83,6 +103,7 @@ public class ProductService {
         this.productRepository = productRepository;
         this.reviewRepository = reviewRepository;
         this.stockChangeRepository = stockChangeRepository;
+        this.productInventoryRepository = productInventoryRepository;
     }
 
     public void addProduct(Product product) {
@@ -376,15 +397,15 @@ public class ProductService {
                 id, name, description, brand,
                 price, categoryId, stockQuantity);
 
-        addProduct(product);
+        StockChange initialStockChange = stockQuantity > 0
+                ? new StockChange(
+                        product.getId(),
+                        stockQuantity,
+                        "Initial inventory")
+                : null;
 
-        if (stockQuantity > 0) {
-            stockChangeRepository.record(
-                    new StockChange(
-                            product.getId(),
-                            stockQuantity,
-                            "Initial inventory"));
-        }
+        productInventoryRepository.saveWithInitialStock(
+                product, initialStockChange);
 
         return product;
     }
@@ -404,19 +425,28 @@ public class ProductService {
 
         product.updateDetails(name, description, brand, price, categoryId);
 
+        int stockDelta = 0;
         if (newStock != null) {
-            int delta = newStock - product.getStockQuantity();
-
-            if (delta != 0) {
-                product.changeStock(delta);
-
-                stockChangeRepository.record(
-                        new StockChange(
-                                product.getId(), delta, "Admin product update"));
-            }
+            stockDelta = newStock - product.getStockQuantity();
         }
 
+        // Persist product details before applying the stock transaction.
         productRepository.update(product);
+
+        if (stockDelta != 0) {
+            StockChange change = new StockChange(
+                    product.getId(),
+                    stockDelta,
+                    "Admin product update"
+            );
+
+            // Stock and its history are persisted atomically by the repository.
+            stockChangeRepository.changeStock(product, change);
+
+            return productRepository.findById(product.getId())
+                    .orElseThrow(() ->
+                            new DomainException("Product not found after update."));
+        }
 
         return product;
     }
@@ -453,6 +483,8 @@ public class ProductService {
         }
     }
 }
+
+
 
 
 
