@@ -2,6 +2,7 @@ package org.example;
 
 import org.example.cli.*;
 import org.example.infrastructure.persistence.jdbc.JdbcAddressRepository;
+import org.example.infrastructure.persistence.jdbc.JdbcCategoryRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcUserRepository;
 import org.example.model.entity.Category;
 import org.example.model.entity.Product;
@@ -27,7 +28,9 @@ public class Main {
         UserService userService = new UserService(
                 userRepository, addressRepository);
 
-        CategoryService categoryService = new CategoryService();
+        CategoryService categoryService =
+                new CategoryService(new JdbcCategoryRepository());
+
         ProductService productService = new ProductService(categoryService);
         CartService cartService = new CartService(
                 userService, productService);
@@ -71,22 +74,14 @@ public class Main {
     ) {
         if (!userRepository.existsByEmail("admin@shop.com")) {
             userService.registerWithRole(
-                    "Store Admin",
-                    "admin@shop.com",
-                    "09120000000",
-                    "admin1234",
-                    UserRole.ADMIN
-            );
+                    "Store Admin", "admin@shop.com",
+                    "09120000000", "admin1234", UserRole.ADMIN);
         }
 
         if (!userRepository.existsByEmail("ali@example.com")) {
             userService.registerWithRole(
-                    "Ali Ahmadi",
-                    "ali@example.com",
-                    "09121111111",
-                    "customer123",
-                    UserRole.CUSTOMER
-            );
+                    "Ali Ahmadi", "ali@example.com",
+                    "09121111111", "customer123", UserRole.CUSTOMER);
         }
 
         var customer = userRepository.findByEmail("ali@example.com")
@@ -96,35 +91,32 @@ public class Main {
         boolean addressExists = addressRepository
                 .findByUserId(customer.getId())
                 .stream()
-                .anyMatch(address ->
-                        address.getId().equals("ADDR-1"));
+                .anyMatch(address -> address.getId().equals("ADDR-1"));
 
         if (!addressExists) {
-            addressRepository.save(
-                    customer.getId(),
-                    new Address(
-                            "ADDR-1",
-                            "Home",
-                            "Ali Ahmadi",
-                            "Tehran",
-                            "Tehran",
-                            "Valiasr St, No 20",
-                            "1234567890",
-                            "09121111111",
-                            true
-                    )
-            );
+            addressRepository.save(customer.getId(), new Address(
+                    "ADDR-1", "Home", "Ali Ahmadi",
+                    "Tehran", "Tehran", "Valiasr St, No 20",
+                    "1234567890", "09121111111", true));
         }
 
-        categoryService.addCategory(new Category(
-                "CAT-1", "Laptops",
-                "Portable computers and ultrabooks"));
-        categoryService.addCategory(new Category(
-                "CAT-2", "Smartphones",
-                "Mobile phones and accessories"));
-        categoryService.addCategory(new Category(
-                "CAT-3", "Audio",
-                "Headphones and speakers"));
+        if (categoryService.findCategoryById("CAT-1").isEmpty()) {
+            categoryService.addCategory(new Category(
+                    "CAT-1", "Laptops",
+                    "Portable computers and ultrabooks"));
+        }
+
+        if (categoryService.findCategoryById("CAT-2").isEmpty()) {
+            categoryService.addCategory(new Category(
+                    "CAT-2", "Smartphones",
+                    "Mobile phones and accessories"));
+        }
+
+        if (categoryService.findCategoryById("CAT-3").isEmpty()) {
+            categoryService.addCategory(new Category(
+                    "CAT-3", "Audio",
+                    "Headphones and speakers"));
+        }
 
         productService.addProduct(new Product(
                 "P-101", "MacBook Air M3",
