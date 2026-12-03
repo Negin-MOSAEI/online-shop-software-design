@@ -5,6 +5,7 @@ import org.example.model.exception.DomainException;
 import org.example.model.exception.ValidationException;
 import org.example.model.vo.Money;
 import org.example.model.vo.PaymentTransaction;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,15 +18,41 @@ public class Payment {
     private PaymentStatus status = PaymentStatus.PENDING;
 
     public Payment(String id, String orderId, Money amount) {
+        this(id, orderId, amount, PaymentStatus.PENDING, List.of());
+    }
+
+    // Used when restoring a payment from persistent storage.
+    public Payment(
+            String id,
+            String orderId,
+            Money amount,
+            PaymentStatus status,
+            List<PaymentTransaction> transactions) {
+
         if (id == null || id.isBlank() || orderId == null || orderId.isBlank()) {
             throw new ValidationException("IDs cannot be empty.");
         }
         if (amount == null) {
             throw new ValidationException("Amount cannot be null.");
         }
+        if (status == null) {
+            throw new ValidationException("Payment status cannot be null.");
+        }
+        if (transactions == null) {
+            throw new ValidationException("Transactions cannot be null.");
+        }
+
         this.id = id.trim();
         this.orderId = orderId.trim();
         this.amount = amount;
+        this.status = status;
+
+        for (PaymentTransaction transaction : transactions) {
+            if (transaction == null) {
+                throw new ValidationException("Transaction cannot be null.");
+            }
+            this.transactions.add(transaction);
+        }
     }
 
     public void addTransaction(PaymentTransaction transaction) {
@@ -60,11 +87,13 @@ public class Payment {
             this.status = PaymentStatus.FAILED;
             throw new DomainException("Paid amount does not match the order total amount.");
         }
+
         for (PaymentTransaction existing : transactions) {
             if (existing.getTransactionId().equals(transaction.getTransactionId())) {
                 throw new DomainException("Duplicate payment transaction ID.");
             }
         }
+
         transactions.add(transaction);
         this.status = PaymentStatus.SUCCESSFUL;
     }
