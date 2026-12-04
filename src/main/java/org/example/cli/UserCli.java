@@ -107,6 +107,16 @@ public class UserCli {
             return;
         }
 
+        boolean demoMode = Boolean.parseBoolean(
+                System.getenv("DEMO_MODE"));
+
+        if (!demoMode) {
+            printer.printMessage(
+                    "If the account exists, a reset request has been created."
+            );
+            return;
+        }
+
         printer.printMessage("Demo reset token: " + token.get());
 
         userService.resetPassword(
@@ -116,7 +126,6 @@ public class UserCli {
 
         printer.printSuccess("Password changed.");
     }
-
     private void viewProfile() {
         User user = userService.getCurrentUser();
 
@@ -276,3 +285,5 @@ public class UserCli {
         printer.printSuccess("Address updated.");
     }
 }
+
+
