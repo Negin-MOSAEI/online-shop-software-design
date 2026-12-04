@@ -88,7 +88,9 @@ public class Order {
 
         boolean allowed = switch (this.status) {
             case PENDING -> newStatus == OrderStatus.CANCELLED;
-            case CONFIRMED -> newStatus == OrderStatus.PROCESSING;
+            case CONFIRMED ->
+                    newStatus == OrderStatus.PROCESSING
+                            || newStatus == OrderStatus.CANCELLED;
             case PROCESSING -> newStatus == OrderStatus.SHIPPED;
             case SHIPPED -> newStatus == OrderStatus.DELIVERED;
             case DELIVERED, CANCELLED -> false;
@@ -136,3 +138,4 @@ public class Order {
     public Money getTotalAmount() { return totalAmount; }
     public OrderStatus getStatus() { return status; }
 }
+
