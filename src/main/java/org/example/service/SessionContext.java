@@ -1,12 +1,21 @@
 package org.example.service;
 
 import org.example.model.entity.User;
-import org.example.model.enums.UserRole;
+
 import org.example.model.exception.DomainException;
 
 public class SessionContext {
 
+    private final AuthorizationPolicy authorizationPolicy;
     private User currentUser;
+
+    public SessionContext(AuthorizationPolicy authorizationPolicy) {
+        if (authorizationPolicy == null) {
+            throw new IllegalArgumentException(
+                    "AuthorizationPolicy cannot be null.");
+        }
+        this.authorizationPolicy = authorizationPolicy;
+    }
 
     public void startSession(User user) {
         if (user == null) {
@@ -23,20 +32,11 @@ public class SessionContext {
     }
 
     public User getCurrentUser() {
-        if (currentUser == null) {
-            throw new DomainException("Please log in.");
-        }
-        return currentUser;
+        return authorizationPolicy.requireAuthenticated(currentUser);
     }
 
     public User requireAdmin() {
-        User user = getCurrentUser();
-
-        if (user.getRole() != UserRole.ADMIN) {
-            throw new DomainException(
-                    "Access denied. Admin privileges required.");
-        }
-        return user;
+        return authorizationPolicy.requireAdmin(currentUser);
     }
 
     public boolean isLoggedIn() {

@@ -2,7 +2,7 @@ package org.example.service;
 
 import org.example.model.entity.Product;
 import org.example.model.entity.User;
-import org.example.model.enums.UserRole;
+
 import org.example.model.exception.DomainException;
 import org.example.model.exception.ValidationException;
 import org.example.model.vo.CartItem;
@@ -18,14 +18,20 @@ import java.util.Map;
 public class InventoryService {
     private final ProductRepository productRepository;
     private final StockChangeRepository stockChangeRepository;
+    private final AuthorizationPolicy authorizationPolicy;
 
-    public InventoryService(ProductRepository productRepository,
-                            StockChangeRepository stockChangeRepository) {
-        if (productRepository == null || stockChangeRepository == null) {
+    public InventoryService(
+            ProductRepository productRepository,
+            StockChangeRepository stockChangeRepository,
+            AuthorizationPolicy authorizationPolicy
+    ) {
+        if (productRepository == null || stockChangeRepository == null
+                || authorizationPolicy == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
         this.productRepository = productRepository;
         this.stockChangeRepository = stockChangeRepository;
+        this.authorizationPolicy = authorizationPolicy;
     }
 
     private Product getProductById(String id) {
@@ -131,9 +137,6 @@ private Product copyProduct(Product product) {
     }
 
 private void ensureAdmin(User user) {
-        if (user == null || user.getRole() != UserRole.ADMIN) {
-            throw new DomainException(
-                    "Only an authorized admin can perform this action.");
-        }
+        authorizationPolicy.requireAdmin(user);
     }
 }

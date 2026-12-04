@@ -28,7 +28,7 @@ public class UserService {
             PasswordEncoder passwordEncoder,
             IdGenerator idGenerator
     ) {
-        this.sessionContext = new SessionContext();
+        this.sessionContext = new SessionContext(new AuthorizationPolicy());
 
         this.authService = new AuthService(
                 userRepository,

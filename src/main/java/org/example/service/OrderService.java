@@ -271,11 +271,7 @@ public class OrderService {
 
     // US 36: Admin order management and filtering by status
     public List<Order> getAllOrdersForAdmin(OrderStatus statusFilter) {
-        User admin = userService.requireAdmin();
-
-        if (admin.getRole() != UserRole.ADMIN) {
-            throw new DomainException("Only admin can view all orders.");
-        }
+        userService.requireAdmin();
 
         return orderRepository.findAll().stream()
                 .filter(order ->

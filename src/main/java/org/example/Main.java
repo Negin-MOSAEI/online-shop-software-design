@@ -68,9 +68,12 @@ public class Main {
                 productRepository
         );
 
+        AuthorizationPolicy authorizationPolicy = new AuthorizationPolicy();
+
         InventoryService inventoryService = new InventoryService(
                 productRepository,
-                stockChangeRepository
+                stockChangeRepository,
+                authorizationPolicy
         );
 
         ReviewService reviewService = new ReviewService(
@@ -86,7 +89,8 @@ public class Main {
                 productRepository,
                 productInventoryRepository,
                 stockChangeRepository,
-                catalogService
+                catalogService,
+                authorizationPolicy
         );
 
         CartService cartService = new CartService(

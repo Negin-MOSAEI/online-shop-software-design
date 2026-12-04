@@ -2,7 +2,7 @@ package org.example.service;
 
 import org.example.model.entity.Product;
 import org.example.model.entity.User;
-import org.example.model.enums.UserRole;
+
 import org.example.model.exception.DomainException;
 import org.example.model.exception.ValidationException;
 import org.example.model.vo.Money;
@@ -17,15 +17,36 @@ public class ProductAdminService {
     private final ProductInventoryRepository productInventoryRepository;
     private final StockChangeRepository stockChangeRepository;
     private final CatalogService catalogService;
+    private final AuthorizationPolicy authorizationPolicy;
 
-    public ProductAdminService(CategoryService categoryService,
-                               ProductRepository productRepository,
-                               ProductInventoryRepository productInventoryRepository,
-                               StockChangeRepository stockChangeRepository,
-                               CatalogService catalogService) {
+    public ProductAdminService(
+            CategoryService categoryService,
+            ProductRepository productRepository,
+            ProductInventoryRepository productInventoryRepository,
+            StockChangeRepository stockChangeRepository,
+            CatalogService catalogService
+    ) {
+        this(
+                categoryService,
+                productRepository,
+                productInventoryRepository,
+                stockChangeRepository,
+                catalogService,
+                new AuthorizationPolicy()
+        );
+    }
+
+    public ProductAdminService(
+            CategoryService categoryService,
+            ProductRepository productRepository,
+            ProductInventoryRepository productInventoryRepository,
+            StockChangeRepository stockChangeRepository,
+            CatalogService catalogService,
+            AuthorizationPolicy authorizationPolicy
+    ) {
         if (categoryService == null || productRepository == null
                 || productInventoryRepository == null || stockChangeRepository == null
-                || catalogService == null) {
+                || catalogService == null || authorizationPolicy == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
         this.categoryService = categoryService;
@@ -33,6 +54,7 @@ public class ProductAdminService {
         this.productInventoryRepository = productInventoryRepository;
         this.stockChangeRepository = stockChangeRepository;
         this.catalogService = catalogService;
+        this.authorizationPolicy = authorizationPolicy;
     }
 
 public void addProduct(Product product) {
@@ -136,9 +158,6 @@ public void deactivateProductByAdmin(User admin, String id) {
     }
 
 private void ensureAdmin(User user) {
-        if (user == null || user.getRole() != UserRole.ADMIN) {
-            throw new DomainException(
-                    "Only an authorized admin can perform this action.");
-        }
+        authorizationPolicy.requireAdmin(user);
     }
 }
