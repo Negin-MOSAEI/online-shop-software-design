@@ -108,7 +108,8 @@ public class Main {
                 orderRepository,
                 paymentRepository,
                 new JdbcPaymentConfirmationRepository(connectionProvider),
-                idGenerator
+                idGenerator,
+                new org.example.infrastructure.payment.SimulatedPaymentGateway(idGenerator)
         );
 
         seedInitialData(
