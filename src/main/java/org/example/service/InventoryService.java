@@ -48,48 +48,6 @@ public class InventoryService {
                 .orElseThrow(() -> new DomainException("Product not found."));
     }
 
-public void decreaseStockForOrder(List<CartItem> cartItems) {
-        if (cartItems == null || cartItems.isEmpty()) {
-            throw new DomainException("Order items cannot be empty.");
-        }
-
-        Map<String, Long> quantitiesByProductId = new LinkedHashMap<>();
-
-        for (CartItem item : cartItems) {
-            if (item == null || item.getQuantity() <= 0) {
-                throw new ValidationException("Invalid cart item quantity.");
-            }
-
-            quantitiesByProductId.merge(
-                    item.getProductId(),
-                    (long) item.getQuantity(),
-                    Long::sum
-            );
-        }
-
-        List<Product> updatedProducts = new ArrayList<>();
-
-        for (Map.Entry<String, Long> entry : quantitiesByProductId.entrySet()) {
-            Product product = getProductById(entry.getKey());
-            long requestedQuantity = entry.getValue();
-
-            if (requestedQuantity > Integer.MAX_VALUE) {
-                throw new DomainException("Requested quantity exceeds limit.");
-            }
-
-            if (product.getStockQuantity() < requestedQuantity) {
-                throw new DomainException(
-                        "Insufficient stock for product: " + product.getName());
-            }
-
-            Product updatedProduct = copyProduct(product);
-            updatedProduct.changeStock(-(int) requestedQuantity);
-            updatedProducts.add(updatedProduct);
-        }
-
-        productRepository.updateAll(updatedProducts);
-    }
-
 public List<Product> viewInventory(User admin) {
         ensureAdmin(admin);
         return productRepository.findAll();

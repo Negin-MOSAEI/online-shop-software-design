@@ -3,7 +3,6 @@ package org.example.infrastructure.persistence.memory;
 import org.example.model.entity.Product;
 import org.example.repository.ProductRepository;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,24 +36,41 @@ public class InMemoryProductRepository implements ProductRepository {
 
     @Override
     public void update(Product product) {
-        updateAll(List.of(product));
+        Product current = products.get(product.getId());
+
+        if (current == null) {
+            throw new IllegalStateException("Product not found: " + product.getId());
+        }
+
+        Product updated = new Product(
+                current.getId(),
+                product.getName(),
+                product.getDescription(),
+                product.getBrand(),
+                product.getPrice(),
+                product.getCategoryId(),
+                current.getStockQuantity(),
+                product.isActive(),
+                current.getCreatedAt(),
+                current.getAverageRating(),
+                current.getReviewCount(),
+                current.getViewCount()
+        );
+
+        products.put(updated.getId(), updated);
     }
 
     @Override
-    public void updateAll(List<Product> updatedProducts) {
-        for (Product product : updatedProducts) {
-            if (!products.containsKey(product.getId())) {
-                throw new IllegalStateException("Product not found: " + product.getId());
-            }
+    public void incrementViewCount(String id) {
+        Product current = products.get(id);
+
+        if (current == null) {
+            throw new IllegalStateException("Product not found: " + id);
         }
 
-        Map<String, Product> replacements = new LinkedHashMap<>();
-
-        for (Product product : updatedProducts) {
-            replacements.put(product.getId(), copy(product));
-        }
-
-        products.putAll(replacements);
+        Product updated = copy(current);
+        updated.recordView();
+        products.put(id, updated);
     }
 
     private Product copy(Product product) {

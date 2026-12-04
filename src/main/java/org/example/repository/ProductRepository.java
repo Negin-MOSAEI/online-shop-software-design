@@ -15,5 +15,5 @@ public interface ProductRepository {
 
     void update(Product product);
 
-    void updateAll(List<Product> products);
+    void incrementViewCount(String id);
 }

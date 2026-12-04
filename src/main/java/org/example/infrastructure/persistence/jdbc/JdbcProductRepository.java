@@ -99,15 +99,6 @@ public class JdbcProductRepository implements ProductRepository {
 
     @Override
     public void update(Product product) {
-        updateAll(List.of(product));
-    }
-
-    @Override
-    public void updateAll(List<Product> products) {
-        if (products == null || products.isEmpty()) {
-            return;
-        }
-
         String sql = """
                 UPDATE products
                 SET category_id = ?,
@@ -115,61 +106,54 @@ public class JdbcProductRepository implements ProductRepository {
                     description = ?,
                     brand = ?,
                     price = ?,
-                    stock_quantity = ?,
-                    active = ?,
-                    average_rating = ?,
-                    review_count = ?,
-                    view_count = ?
+                    active = ?
                 WHERE id = ?
                 """;
 
-        try (Connection connection = connectionProvider.getConnection()) {
-            connection.setAutoCommit(false);
+        try (Connection connection = connectionProvider.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                for (Product product : products) {
-                    statement.setString(1, product.getCategoryId());
-                    statement.setString(2, product.getName());
-                    statement.setString(3, product.getDescription());
-                    statement.setString(4, product.getBrand());
-                    statement.setBigDecimal(5, product.getPrice().getAmount());
-                    statement.setInt(6, product.getStockQuantity());
-                    statement.setBoolean(7, product.isActive());
-                    statement.setBigDecimal(8,
-                            java.math.BigDecimal.valueOf(product.getAverageRating()));
-                    statement.setInt(9, product.getReviewCount());
-                    statement.setLong(10, product.getViewCount());
-                    statement.setString(11, product.getId());
+            statement.setString(1, product.getCategoryId());
+            statement.setString(2, product.getName());
+            statement.setString(3, product.getDescription());
+            statement.setString(4, product.getBrand());
+            statement.setBigDecimal(5, product.getPrice().getAmount());
+            statement.setBoolean(6, product.isActive());
+            statement.setString(7, product.getId());
 
-                    if (statement.executeUpdate() == 0) {
-                        throw new IllegalStateException(
-                                "Product not found: " + product.getId());
-                    }
-                }
-
-                connection.commit();
-
-            } catch (SQLException | RuntimeException e) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackException) {
-                    e.addSuppressed(rollbackException);
-                }
-
-                if (e instanceof SQLException) {
-                    throw new IllegalStateException(
-                            "Could not update products.", e);
-                }
-
-                throw (RuntimeException) e;
+            if (statement.executeUpdate() == 0) {
+                throw new IllegalStateException(
+                        "Product not found: " + product.getId());
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
-                    "Could not complete product update transaction.", e);
+            throw new IllegalStateException("Could not update product details.", e);
         }
     }
 
+    @Override
+    public void incrementViewCount(String id) {
+        String sql = """
+                UPDATE products
+                SET view_count = view_count + 1
+                WHERE id = ?
+                  AND view_count < 9223372036854775807
+                """;
+
+        try (Connection connection = connectionProvider.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, id);
+
+            if (statement.executeUpdate() == 0) {
+                throw new IllegalStateException(
+                        "Product not found or view count limit reached: " + id);
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not increment product view count.", e);
+        }
+    }
     private void bindProduct(
             PreparedStatement statement, Product product) throws SQLException {
 

@@ -46,9 +46,8 @@ public Optional<Product> findProductById(String id) {
     }
 
 public void recordProductView(String id) {
-        Product product = getProductById(id);
-        product.recordView();
-        productRepository.update(product);
+        getProductById(id);
+        productRepository.incrementViewCount(id);
     }
 
 public List<Product> getAllProducts() {
