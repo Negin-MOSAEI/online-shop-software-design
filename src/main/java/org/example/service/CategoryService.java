@@ -1,6 +1,5 @@
 package org.example.service;
 
-import org.example.infrastructure.persistence.memory.InMemoryCategoryRepository;
 import org.example.model.entity.Category;
 import org.example.model.exception.DomainException;
 import org.example.repository.CategoryRepository;
@@ -12,9 +11,6 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
 
-    public CategoryService() {
-        this(new InMemoryCategoryRepository());
-    }
 
     public CategoryService(CategoryRepository categoryRepository) {
         if (categoryRepository == null) {

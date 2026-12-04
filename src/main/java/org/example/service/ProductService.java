@@ -1,6 +1,5 @@
 package org.example.service;
 
-import org.example.infrastructure.persistence.memory.InMemoryProductRepository;
 import org.example.model.entity.Product;
 import org.example.model.entity.Review;
 import org.example.model.entity.User;
@@ -35,94 +34,6 @@ public class ProductService {
 
     private final CategoryService categoryService;
     private final ProductRepository productRepository;
-
-    public ProductService(CategoryService categoryService) {
-        this(
-                categoryService,
-                new InMemoryProductRepository(),
-                new org.example.infrastructure.persistence.memory.InMemoryReviewRepository()
-        );
-    }
-
-    public ProductService(
-            CategoryService categoryService,
-            ProductRepository productRepository) {
-
-        this(
-                categoryService,
-                productRepository,
-                new org.example.infrastructure.persistence.memory.InMemoryReviewRepository()
-        );
-    }
-
-    public ProductService(
-            CategoryService categoryService,
-            ProductRepository productRepository,
-            org.example.repository.ReviewRepository reviewRepository) {
-
-        this(
-                categoryService,
-                productRepository,
-                reviewRepository,
-                new org.example.infrastructure.persistence.memory.InMemoryStockChangeRepository(
-                        productRepository)
-        );
-    }
-
-    public ProductService(
-            CategoryService categoryService,
-            ProductRepository productRepository,
-            org.example.repository.ReviewRepository reviewRepository,
-            org.example.repository.StockChangeRepository stockChangeRepository) {
-
-        this(
-                categoryService,
-                productRepository,
-                reviewRepository,
-                stockChangeRepository,
-                new org.example.infrastructure.persistence.memory.InMemoryProductInventoryRepository(
-                        productRepository,
-                        stockChangeRepository)
-        );
-    }
-
-    public ProductService(
-            CategoryService categoryService,
-            ProductRepository productRepository,
-            org.example.repository.ReviewRepository reviewRepository,
-            org.example.repository.StockChangeRepository stockChangeRepository,
-            org.example.repository.ProductInventoryRepository productInventoryRepository) {
-
-        this(
-                categoryService,
-                productRepository,
-                reviewRepository,
-                stockChangeRepository,
-                productInventoryRepository,
-                new org.example.infrastructure.persistence.memory.InMemoryReviewSubmissionRepository(
-                        productRepository,
-                        reviewRepository)
-        );
-    }
-
-    public ProductService(
-            CategoryService categoryService,
-            ProductRepository productRepository,
-            org.example.repository.ReviewRepository reviewRepository,
-            org.example.repository.StockChangeRepository stockChangeRepository,
-            org.example.repository.ProductInventoryRepository productInventoryRepository,
-            org.example.repository.ReviewSubmissionRepository reviewSubmissionRepository) {
-
-        this(
-                categoryService,
-                productRepository,
-                reviewRepository,
-                stockChangeRepository,
-                productInventoryRepository,
-                reviewSubmissionRepository,
-                (userId, productId) -> false
-        );
-    }
 
     public ProductService(
             CategoryService categoryService,

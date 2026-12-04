@@ -92,7 +92,12 @@ class OrderServiceTest {
 
         productService = new ProductService(
                 categoryService,
-                productRepository
+                productRepository,
+                new org.example.infrastructure.persistence.jdbc.JdbcReviewRepository(),
+                new org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository(),
+                new org.example.infrastructure.persistence.jdbc.JdbcProductInventoryRepository(),
+                new org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository(),
+                orderRepository::hasUserPurchasedProduct
         );
 
         cartService = new CartService(

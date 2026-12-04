@@ -1,7 +1,5 @@
 package org.example.service;
 
-import org.example.infrastructure.persistence.memory.InMemoryAddressRepository;
-import org.example.infrastructure.persistence.memory.InMemoryUserRepository;
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
 import org.example.model.exception.DomainException;
@@ -29,10 +27,6 @@ public class UserService {
 
     private User currentUser;
 
-    public UserService() {
-        this(new InMemoryUserRepository(),
-                new InMemoryAddressRepository());
-    }
 
     public UserService(
             UserRepository userRepository,

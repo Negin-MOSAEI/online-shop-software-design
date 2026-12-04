@@ -14,7 +14,10 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        userService = new UserService();
+        userService = new UserService(
+                new org.example.infrastructure.persistence.memory.InMemoryUserRepository(),
+                new org.example.infrastructure.persistence.memory.InMemoryAddressRepository()
+        );
     }
 
     @Test
