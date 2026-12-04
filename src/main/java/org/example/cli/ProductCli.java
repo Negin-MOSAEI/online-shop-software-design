@@ -159,23 +159,15 @@ public class ProductCli {
     }
 
     private void sort() {
-        printer.printMenuItem(1, "Cheapest (Price Ascending)");
-        printer.printMenuItem(2, "Most Expensive (Price Descending)");
-        printer.printMenuItem(3, "Newest");
-        printer.printMenuItem(4, "Most Popular");
-        printer.printMenuItem(5, "Highest Rated");
-
-        ProductSortOption option;
-        switch (input.readInt("Sort option: ")) {
-            case 1: option = ProductSortOption.PRICE_ASC; break;
-            case 2: option = ProductSortOption.PRICE_DESC; break;
-            case 3: option = ProductSortOption.NEWEST; break;
-            case 4: option = ProductSortOption.MOST_POPULAR; break;
-            case 5: option = ProductSortOption.HIGHEST_RATED; break;
-            default: throw new IllegalArgumentException("Invalid sort option.");
+        for (ProductSortOption option : ProductSortOption.values()) {
+            printer.printMenuItem(option.getChoice(), option.getLabel());
         }
 
-        display(catalogService.sortProducts(catalogService.getAllProducts(), option));
+        ProductSortOption option =
+                ProductSortOption.fromChoice(input.readInt("Sort option: "));
+
+        display(catalogService.sortProducts(
+                catalogService.getAllProducts(), option));
     }
 
     private void submitReview() {

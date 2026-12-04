@@ -7,7 +7,6 @@ import org.example.model.enums.ProductSortOption;
 import org.example.model.vo.ProductFilter;
 import org.example.repository.ProductRepository;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -113,30 +112,9 @@ public List<Product> sortProducts(
             throw new DomainException("Inputs cannot be null.");
         }
 
-        Comparator<Product> comparator;
-
-        switch (option) {
-            case PRICE_ASC:
-                comparator = Comparator.comparing(Product::getPrice);
-                break;
-            case PRICE_DESC:
-                comparator = Comparator.comparing(Product::getPrice).reversed();
-                break;
-            case NEWEST:
-                comparator = Comparator.comparing(Product::getCreatedAt).reversed();
-                break;
-            case MOST_POPULAR:
-                comparator = Comparator.comparingLong(Product::getViewCount).reversed();
-                break;
-            case HIGHEST_RATED:
-                comparator = Comparator.comparingDouble(
-                        Product::getAverageRating).reversed();
-                break;
-            default:
-                comparator = Comparator.comparing(Product::getName);
-        }
-
-        return products.stream().sorted(comparator).toList();
+        return products.stream()
+                .sorted(option.getComparator())
+                .toList();
     }
 
 public List<Product> getProductsByCategory(String categoryId) {
