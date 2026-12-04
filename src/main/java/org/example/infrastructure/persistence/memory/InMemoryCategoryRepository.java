@@ -15,19 +15,24 @@ public class InMemoryCategoryRepository implements CategoryRepository {
 
     @Override
     public void save(Category category) {
-        if (categories.putIfAbsent(category.getId(), category) != null) {
+        Category stored = copy(category);
+
+        if (categories.putIfAbsent(stored.getId(), stored) != null) {
             throw new IllegalStateException("Category already exists.");
         }
     }
 
     @Override
     public Optional<Category> findById(String id) {
-        return Optional.ofNullable(categories.get(id));
+        return Optional.ofNullable(categories.get(id))
+                .map(InMemoryCategoryRepository::copy);
     }
 
     @Override
     public List<Category> findAll() {
-        return new ArrayList<>(categories.values());
+        return categories.values().stream()
+                .map(InMemoryCategoryRepository::copy)
+                .toList();
     }
 
     @Override
@@ -36,6 +41,20 @@ public class InMemoryCategoryRepository implements CategoryRepository {
             throw new IllegalStateException("Category not found.");
         }
 
-        categories.put(category.getId(), category);
+        categories.put(category.getId(), copy(category));
+    }
+
+    private static Category copy(Category source) {
+        Category result = new Category(
+                source.getId(),
+                source.getName(),
+                source.getDescription()
+        );
+
+        if (!source.isActive()) {
+            result.deactivate();
+        }
+
+        return result;
     }
 }

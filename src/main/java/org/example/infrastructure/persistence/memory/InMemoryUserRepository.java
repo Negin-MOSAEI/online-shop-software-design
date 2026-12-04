@@ -3,7 +3,6 @@ package org.example.infrastructure.persistence.memory;
 import org.example.model.entity.User;
 import org.example.repository.UserRepository;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,12 +15,17 @@ public class InMemoryUserRepository implements UserRepository {
 
     @Override
     public void save(User user) {
-        users.put(user.getId(), user);
+        User stored = copy(user);
+
+        if (users.putIfAbsent(stored.getId(), stored) != null) {
+            throw new IllegalStateException("User already exists.");
+        }
     }
 
     @Override
     public Optional<User> findById(String id) {
-        return Optional.ofNullable(users.get(id));
+        return Optional.ofNullable(users.get(id))
+                .map(InMemoryUserRepository::copy);
     }
 
     @Override
@@ -35,7 +39,8 @@ public class InMemoryUserRepository implements UserRepository {
         return users.values().stream()
                 .filter(user -> normalizedEmail.equals(
                         user.getContactInfo().getEmail()))
-                .findFirst();
+                .findFirst()
+                .map(InMemoryUserRepository::copy);
     }
 
     @Override
@@ -49,7 +54,8 @@ public class InMemoryUserRepository implements UserRepository {
         return users.values().stream()
                 .filter(user -> normalizedPhone.equals(
                         user.getContactInfo().getPhoneNumber()))
-                .findFirst();
+                .findFirst()
+                .map(InMemoryUserRepository::copy);
     }
 
     @Override
@@ -64,7 +70,9 @@ public class InMemoryUserRepository implements UserRepository {
 
     @Override
     public List<User> findAll() {
-        return new ArrayList<>(users.values());
+        return users.values().stream()
+                .map(InMemoryUserRepository::copy)
+                .toList();
     }
 
     @Override
@@ -73,11 +81,32 @@ public class InMemoryUserRepository implements UserRepository {
             throw new IllegalStateException("User not found for update.");
         }
 
-        users.put(user.getId(), user);
+        users.put(user.getId(), copy(user));
     }
 
     @Override
     public void deleteById(String id) {
         users.remove(id);
+    }
+
+    private static User copy(User source) {
+        User result = new User(
+                source.getId(),
+                source.getFullName(),
+                source.getContactInfo(),
+                source.getPasswordHash(),
+                source.getRole(),
+                source.getCreatedAt()
+        );
+
+        for (var address : source.getAddresses()) {
+            result.addAddress(address);
+        }
+
+        if (!source.isActive()) {
+            result.deactivate();
+        }
+
+        return result;
     }
 }
