@@ -16,17 +16,9 @@ public interface OrderRepository {
     List<Order> findAll();
 
     void update(Order order);
+
     /**
      * Returns true when the user has at least one paid order containing the product.
      */
-    default boolean hasUserPurchasedProduct(String userId, String productId) {
-        if (userId == null || userId.isBlank()
-                || productId == null || productId.isBlank()) {
-            return false;
-        }
-
-        return findByUserId(userId.trim()).stream()
-                .filter(org.example.model.entity.Order::isPaid)
-                .anyMatch(order -> order.containsProduct(productId.trim()));
-    }
+    boolean hasUserPurchasedProduct(String userId, String productId);
 }

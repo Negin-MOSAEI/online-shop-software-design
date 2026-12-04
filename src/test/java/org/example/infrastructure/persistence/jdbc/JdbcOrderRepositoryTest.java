@@ -208,6 +208,45 @@ class JdbcOrderRepositoryTest {
         assertTrue(orderRepository.findById(orderId).isEmpty());
     }
 
+    @Test
+    void shouldVerifyProductPurchaseWithoutLoadingOrders() {
+        Order order = createOrder(
+                UUID.randomUUID().toString(),
+                productId
+        );
+
+        orderRepository.save(order);
+
+        // A pending order is not considered a completed purchase.
+        assertFalse(
+                orderRepository.hasUserPurchasedProduct(userId, productId)
+        );
+
+        // Confirming payment makes the product eligible for review.
+        order.markPaid();
+        orderRepository.update(order);
+
+        assertTrue(
+                orderRepository.hasUserPurchasedProduct(userId, productId)
+        );
+
+        // A different product must not be treated as purchased.
+        assertFalse(
+                orderRepository.hasUserPurchasedProduct(
+                        userId,
+                        UUID.randomUUID().toString()
+                )
+        );
+
+        // Invalid arguments should safely return false.
+        assertFalse(
+                orderRepository.hasUserPurchasedProduct(null, productId)
+        );
+        assertFalse(
+                orderRepository.hasUserPurchasedProduct(userId, " ")
+        );
+    }
+
     private Order createOrder(String orderId, String productId) {
         return new Order(
                 orderId,

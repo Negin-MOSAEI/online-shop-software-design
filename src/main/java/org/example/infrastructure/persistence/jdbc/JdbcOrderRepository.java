@@ -211,6 +211,45 @@ public class JdbcOrderRepository implements OrderRepository {
         }
     }
 
+    @Override
+    public boolean hasUserPurchasedProduct(String userId, String productId) {
+        if (userId == null || userId.isBlank()
+                || productId == null || productId.isBlank()) {
+            return false;
+        }
+
+        String sql = """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM orders o
+                    JOIN order_items oi ON oi.order_id = o.id
+                    WHERE o.user_id = ?
+                      AND oi.product_id = ?
+                      AND o.status IN (
+                          'CONFIRMED',
+                          'PROCESSING',
+                          'SHIPPED',
+                          'DELIVERED'
+                      )
+                )
+                """;
+
+        try (Connection connection = connectionProvider.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, userId.trim());
+            statement.setString(2, productId.trim());
+
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() && result.getBoolean(1);
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Could not verify whether the user purchased the product.", e);
+        }
+    }
+
     private List<Order> findOrders(
             Connection connection,
             PreparedStatement statement) throws SQLException {
