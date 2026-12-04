@@ -12,10 +12,19 @@ public class OrderAdminService {
 
     private final UserService userService;
     private final OrderRepository orderRepository;
+    private final OrderCancellationService cancellationService;
 
     public OrderAdminService(
             UserService userService,
             OrderRepository orderRepository
+    ) {
+        this(userService, orderRepository, null);
+    }
+
+    public OrderAdminService(
+            UserService userService,
+            OrderRepository orderRepository,
+            OrderCancellationService cancellationService
     ) {
         if (userService == null || orderRepository == null) {
             throw new DomainException("Dependencies cannot be null.");
@@ -23,6 +32,7 @@ public class OrderAdminService {
 
         this.userService = userService;
         this.orderRepository = orderRepository;
+        this.cancellationService = cancellationService;
     }
 
     // US 36
@@ -44,6 +54,18 @@ public class OrderAdminService {
 
         if (orderId == null || orderId.isBlank()) {
             throw new ValidationException("Order ID cannot be empty.");
+        }
+        if (newStatus == null) {
+            throw new ValidationException("Order status cannot be null.");
+        }
+
+        if (newStatus == OrderStatus.CANCELLED) {
+            if (cancellationService == null) {
+                throw new DomainException(
+                        "Order cancellation is not configured.");
+            }
+            cancellationService.cancelOrder(orderId);
+            return;
         }
 
         Order order = orderRepository.findById(orderId.trim())

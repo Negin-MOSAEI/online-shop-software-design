@@ -45,11 +45,12 @@ public class OrderService {
                 paymentRepository,
                 paymentConfirmationRepository,
                 idGenerator,
-                new SimulatedPaymentGateway(idGenerator)
+                new SimulatedPaymentGateway(idGenerator),
+                null
         );
     }
 
-    // Preferred constructor: payment gateway is injected by the composition root.
+    // Compatibility overload for callers that inject a payment gateway.
     public OrderService(
             UserService userService,
             CartService cartService,
@@ -61,7 +62,36 @@ public class OrderService {
             IdGenerator idGenerator,
             PaymentGateway paymentGateway
     ) {
-        if (userService == null || orderRepository == null) {
+        this(
+                userService,
+                cartService,
+                catalogService,
+                checkoutRepository,
+                orderRepository,
+                paymentRepository,
+                paymentConfirmationRepository,
+                idGenerator,
+                paymentGateway,
+                null
+        );
+    }
+
+    // Preferred constructor: infrastructure dependencies are injected.
+    public OrderService(
+            UserService userService,
+            CartService cartService,
+            CatalogService catalogService,
+            CheckoutRepository checkoutRepository,
+            OrderRepository orderRepository,
+            PaymentRepository paymentRepository,
+            PaymentConfirmationRepository paymentConfirmationRepository,
+            IdGenerator idGenerator,
+            PaymentGateway paymentGateway,
+            org.example.repository.CancellationRepository cancellationRepository
+    ) {
+        if (userService == null
+                || orderRepository == null
+                || idGenerator == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
@@ -84,12 +114,21 @@ public class OrderService {
                 paymentGateway
         );
 
+        OrderCancellationService cancellationService =
+                cancellationRepository == null
+                        ? null
+                        : new OrderCancellationService(
+                                userService,
+                                cancellationRepository,
+                                idGenerator
+                        );
+
         this.orderAdminService = new OrderAdminService(
                 userService,
-                orderRepository
+                orderRepository,
+                cancellationService
         );
     }
-
     public Money startCheckout() {
         return checkoutService.startCheckout();
     }

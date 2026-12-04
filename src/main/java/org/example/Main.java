@@ -10,6 +10,7 @@ import org.example.infrastructure.persistence.jdbc.JdbcOrderRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcPaymentRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcCheckoutRepository;
 import org.example.infrastructure.persistence.jdbc.JdbcPaymentConfirmationRepository;
+import org.example.infrastructure.persistence.jdbc.JdbcCancellationRepository;
 import org.example.model.entity.Category;
 import org.example.model.entity.Product;
 import org.example.model.enums.UserRole;
@@ -109,7 +110,8 @@ public class Main {
                 paymentRepository,
                 new JdbcPaymentConfirmationRepository(connectionProvider),
                 idGenerator,
-                new org.example.infrastructure.payment.SimulatedPaymentGateway(idGenerator)
+                new org.example.infrastructure.payment.SimulatedPaymentGateway(idGenerator),
+                new JdbcCancellationRepository(connectionProvider)
         );
 
         seedInitialData(
@@ -236,6 +238,7 @@ public class Main {
         }
     }
 }
+
 
 
 

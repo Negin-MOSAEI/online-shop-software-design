@@ -62,6 +62,10 @@ class OrderServiceTest {
 
     private final JdbcPaymentConfirmationRepository paymentConfirmationRepository =
             new JdbcPaymentConfirmationRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
+    private final org.example.infrastructure.persistence.jdbc.JdbcCancellationRepository cancellationRepository =
+            new org.example.infrastructure.persistence.jdbc.JdbcCancellationRepository(
+                    new org.example.infrastructure.persistence.EnvConnectionProvider()
+            );
 
     private UserService userService;
     private CategoryService categoryService;
@@ -546,6 +550,213 @@ class OrderServiceTest {
         );
     }
 
+    @Test
+    void cancellationShouldRestoreStockAndBeIdempotent() throws SQLException {
+        cartService.addProduct(productId, ORDER_QUANTITY);
+        Order order = orderService.placeOrder(addressId);
+
+        int stockAfterCheckout = queryInt(
+                "SELECT stock_quantity FROM products WHERE id = ?",
+                productId
+        );
+
+        int historyBeforeCancellation = queryInt(
+                "SELECT COUNT(*) FROM stock_changes WHERE product_id = ?",
+                productId
+        );
+
+        assertTrue(cancellationRepository.cancelAndRestock(
+                order.getId(),
+                "REFUND-" + UUID.randomUUID()
+        ));
+
+        assertEquals(
+                stockAfterCheckout + ORDER_QUANTITY,
+                queryInt(
+                        "SELECT stock_quantity FROM products WHERE id = ?",
+                        productId
+                )
+        );
+
+        assertEquals(
+                historyBeforeCancellation + 1,
+                queryInt(
+                        "SELECT COUNT(*) FROM stock_changes WHERE product_id = ?",
+                        productId
+                )
+        );
+
+        Order cancelledOrder =
+                orderRepository.findById(order.getId()).orElseThrow();
+
+        assertEquals(OrderStatus.CANCELLED, cancelledOrder.getStatus());
+
+        // Repeating cancellation must not restore stock or add history again.
+        assertFalse(cancellationRepository.cancelAndRestock(
+                order.getId(),
+                "REFUND-" + UUID.randomUUID()
+        ));
+
+        assertEquals(
+                stockAfterCheckout + ORDER_QUANTITY,
+                queryInt(
+                        "SELECT stock_quantity FROM products WHERE id = ?",
+                        productId
+                )
+        );
+
+        assertEquals(
+                historyBeforeCancellation + 1,
+                queryInt(
+                        "SELECT COUNT(*) FROM stock_changes WHERE product_id = ?",
+                        productId
+                )
+        );
+    }
+
+    @Test
+    void cancellationShouldRefundSuccessfulPayment() throws SQLException {
+        cartService.addProduct(productId, ORDER_QUANTITY);
+        Order order = orderService.placeOrder(addressId);
+
+        orderService.verifyPayment(
+                order.getId(),
+                "TX-CANCEL-" + UUID.randomUUID(),
+                order.getTotalAmount()
+        );
+
+        assertTrue(cancellationRepository.cancelAndRestock(
+                order.getId(),
+                "REFUND-" + UUID.randomUUID()
+        ));
+
+        Payment refundedPayment =
+                paymentRepository.findByOrderId(order.getId()).orElseThrow();
+
+        assertEquals(PaymentStatus.REFUNDED, refundedPayment.getStatus());
+        assertEquals(2, refundedPayment.getTransactions().size());
+
+        assertEquals(
+                1,
+                queryInt(
+                        """
+                        SELECT COUNT(*)
+                        FROM payment_transactions pt
+                        JOIN payments p ON p.id = pt.payment_id
+                        WHERE p.order_id = ?
+                          AND pt.transaction_id LIKE 'REFUND-%'
+                        """,
+                        order.getId()
+                )
+        );
+
+        Order cancelledOrder =
+                orderRepository.findById(order.getId()).orElseThrow();
+
+        assertEquals(OrderStatus.CANCELLED, cancelledOrder.getStatus());
+    }
+
+    @Test
+    void cancellationFailureShouldRollbackStockPaymentAndOrder()
+            throws SQLException {
+        cartService.addProduct(productId, ORDER_QUANTITY);
+        Order order = orderService.placeOrder(addressId);
+
+        Payment successfulPayment = orderService.verifyPayment(
+                order.getId(),
+                "TX-ROLLBACK-CANCEL-" + UUID.randomUUID(),
+                order.getTotalAmount()
+        );
+
+        String duplicateTransactionId = successfulPayment.getTransactions()
+                .get(0)
+                .getTransactionId();
+
+        int stockBeforeCancellation = queryInt(
+                "SELECT stock_quantity FROM products WHERE id = ?",
+                productId
+        );
+
+        int historyBeforeCancellation = queryInt(
+                "SELECT COUNT(*) FROM stock_changes WHERE product_id = ?",
+                productId
+        );
+
+        // The duplicate transaction ID violates the payment transaction
+        // unique constraint after stock and payment updates have begun.
+        assertThrows(
+                IllegalStateException.class,
+                () -> cancellationRepository.cancelAndRestock(
+                        order.getId(),
+                        duplicateTransactionId
+                )
+        );
+
+        assertEquals(
+                stockBeforeCancellation,
+                queryInt(
+                        "SELECT stock_quantity FROM products WHERE id = ?",
+                        productId
+                )
+        );
+
+        assertEquals(
+                historyBeforeCancellation,
+                queryInt(
+                        "SELECT COUNT(*) FROM stock_changes WHERE product_id = ?",
+                        productId
+                )
+        );
+
+        Payment unchangedPayment =
+                paymentRepository.findByOrderId(order.getId()).orElseThrow();
+
+        assertEquals(PaymentStatus.SUCCESSFUL, unchangedPayment.getStatus());
+        assertEquals(1, unchangedPayment.getTransactions().size());
+
+        Order unchangedOrder =
+                orderRepository.findById(order.getId()).orElseThrow();
+
+        assertEquals(OrderStatus.CONFIRMED, unchangedOrder.getStatus());
+    }
+
+    @Test
+    void cancellationShouldRejectProcessingOrder() throws SQLException {
+        cartService.addProduct(productId, ORDER_QUANTITY);
+        Order order = orderService.placeOrder(addressId);
+
+        // A processing order is outside the allowed cancellation states.
+        executeUpdate(
+                "UPDATE orders SET status = 'PROCESSING' WHERE id = ?",
+                order.getId()
+        );
+
+        int stockBeforeCancellation = queryInt(
+                "SELECT stock_quantity FROM products WHERE id = ?",
+                productId
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> cancellationRepository.cancelAndRestock(
+                        order.getId(),
+                        "REFUND-" + UUID.randomUUID()
+                )
+        );
+
+        assertEquals(
+                stockBeforeCancellation,
+                queryInt(
+                        "SELECT stock_quantity FROM products WHERE id = ?",
+                        productId
+                )
+        );
+
+        Order unchangedOrder =
+                orderRepository.findById(order.getId()).orElseThrow();
+
+        assertEquals(OrderStatus.PROCESSING, unchangedOrder.getStatus());
+    }
     private int queryInt(String sql, String value)
             throws SQLException {
 
@@ -577,4 +788,6 @@ class OrderServiceTest {
         }
     }
 }
+
+
 
