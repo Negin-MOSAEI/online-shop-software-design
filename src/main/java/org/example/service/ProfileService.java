@@ -2,6 +2,7 @@ package org.example.service;
 
 import org.example.model.entity.User;
 import org.example.model.exception.DomainException;
+import org.example.model.exception.ConflictException;
 import org.example.model.exception.ValidationException;
 import org.example.model.vo.Address;
 import org.example.model.vo.ContactInfo;
@@ -88,7 +89,7 @@ public class ProfileService {
 
             if (owner.isPresent()
                     && !owner.get().getId().equals(user.getId())) {
-                throw new DomainException("Email already used.");
+                throw new ConflictException("Email already used.");
             }
         }
 
@@ -99,7 +100,7 @@ public class ProfileService {
 
             if (owner.isPresent()
                     && !owner.get().getId().equals(user.getId())) {
-                throw new DomainException("Phone number already used.");
+                throw new ConflictException("Phone number already used.");
             }
         }
 

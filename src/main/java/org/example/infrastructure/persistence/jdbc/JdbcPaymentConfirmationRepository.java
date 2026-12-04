@@ -1,5 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
+import org.example.model.exception.NotFoundException;
 import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Order;
 import org.example.model.entity.Payment;
@@ -68,7 +69,7 @@ public class JdbcPaymentConfirmationRepository
                     statement.setString(2, payment.getId());
 
                     if (statement.executeUpdate() != 1) {
-                        throw new IllegalStateException(
+                        throw new NotFoundException(
                                 "Payment not found: " + payment.getId());
                     }
                 }
@@ -118,7 +119,7 @@ public class JdbcPaymentConfirmationRepository
                 }
 
                 if (e instanceof SQLException) {
-                    throw new IllegalStateException(
+                    throw new PersistenceException(
                             "Could not confirm payment.", e);
                 }
 
@@ -126,7 +127,7 @@ public class JdbcPaymentConfirmationRepository
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not complete payment confirmation transaction.",
                     e
             );

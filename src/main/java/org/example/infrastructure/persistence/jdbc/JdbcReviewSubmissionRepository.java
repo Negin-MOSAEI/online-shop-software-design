@@ -1,5 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
+import org.example.model.exception.NotFoundException;
 import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Review;
 import org.example.model.exception.DomainException;
@@ -56,7 +57,7 @@ public class JdbcReviewSubmissionRepository
                 }
 
                 if (exception instanceof SQLException) {
-                    throw new IllegalStateException(
+                    throw new PersistenceException(
                             "Could not save review and update product rating.",
                             exception
                     );
@@ -66,7 +67,7 @@ public class JdbcReviewSubmissionRepository
             }
 
         } catch (SQLException exception) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not complete review submission transaction.",
                     exception
             );
@@ -89,7 +90,7 @@ public class JdbcReviewSubmissionRepository
 
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
-                    throw new DomainException("Product not found.");
+                    throw new NotFoundException("Product not found.");
                 }
             }
         }

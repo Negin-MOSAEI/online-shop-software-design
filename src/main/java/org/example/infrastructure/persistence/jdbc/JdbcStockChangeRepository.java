@@ -1,5 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
+import org.example.model.exception.NotFoundException;
 import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Product;
 import org.example.model.exception.DomainException;
@@ -60,7 +61,7 @@ public class JdbcStockChangeRepository implements StockChangeRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not change product stock.",
                     e
             );
@@ -76,7 +77,7 @@ public class JdbcStockChangeRepository implements StockChangeRepository {
         try (Connection connection = connectionProvider.getConnection()) {
             insertChange(connection, change);
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not record stock change.",
                     e
             );
@@ -113,7 +114,7 @@ public class JdbcStockChangeRepository implements StockChangeRepository {
             return List.copyOf(changes);
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not load stock history.",
                     e
             );
@@ -136,7 +137,7 @@ public class JdbcStockChangeRepository implements StockChangeRepository {
 
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
-                    throw new DomainException("Product not found.");
+                    throw new NotFoundException("Product not found.");
                 }
 
                 return result.getInt("stock_quantity");

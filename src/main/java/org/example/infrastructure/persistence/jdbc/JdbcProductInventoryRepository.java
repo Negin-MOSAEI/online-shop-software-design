@@ -66,7 +66,7 @@ public class JdbcProductInventoryRepository
                 }
 
                 if (exception instanceof SQLException) {
-                    throw new IllegalStateException(
+                    throw new PersistenceException(
                             "Could not save product and initial stock.",
                             exception
                     );
@@ -76,7 +76,7 @@ public class JdbcProductInventoryRepository
             }
 
         } catch (SQLException exception) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not complete product creation transaction.",
                     exception
             );

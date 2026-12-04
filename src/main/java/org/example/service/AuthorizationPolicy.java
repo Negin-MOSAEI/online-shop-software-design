@@ -2,13 +2,13 @@ package org.example.service;
 
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
-import org.example.model.exception.DomainException;
+import org.example.model.exception.UnauthorizedException;
 
 public class AuthorizationPolicy {
 
     public User requireAuthenticated(User user) {
         if (user == null) {
-            throw new DomainException("Please log in.");
+            throw new UnauthorizedException("Please log in.");
         }
         return user;
     }
@@ -17,7 +17,7 @@ public class AuthorizationPolicy {
         User authenticatedUser = requireAuthenticated(user);
 
         if (authenticatedUser.getRole() != UserRole.ADMIN) {
-            throw new DomainException(
+            throw new UnauthorizedException(
                     "Access denied. Admin privileges required.");
         }
 

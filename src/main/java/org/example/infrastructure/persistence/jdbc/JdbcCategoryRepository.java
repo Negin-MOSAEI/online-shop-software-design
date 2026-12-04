@@ -1,5 +1,7 @@
 package org.example.infrastructure.persistence.jdbc;
 
+import org.example.model.exception.NotFoundException;
+
 import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Category;
 import org.example.repository.CategoryRepository;
@@ -41,7 +43,7 @@ public class JdbcCategoryRepository implements CategoryRepository {
             statement.executeUpdate();
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not save category.", e);
+            throw new PersistenceException("Could not save category.", e);
         }
     }
 
@@ -67,7 +69,7 @@ public class JdbcCategoryRepository implements CategoryRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not find category.", e);
+            throw new PersistenceException("Could not find category.", e);
         }
     }
 
@@ -92,7 +94,7 @@ public class JdbcCategoryRepository implements CategoryRepository {
             return categories;
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not retrieve categories.", e);
+            throw new PersistenceException("Could not retrieve categories.", e);
         }
     }
 
@@ -113,11 +115,11 @@ public class JdbcCategoryRepository implements CategoryRepository {
             statement.setString(4, category.getId());
 
             if (statement.executeUpdate() == 0) {
-                throw new IllegalStateException("Category not found.");
+                throw new NotFoundException("Category not found.");
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not update category.", e);
+            throw new PersistenceException("Could not update category.", e);
         }
     }
 

@@ -1,5 +1,7 @@
 package org.example.infrastructure.persistence.jdbc;
 
+import org.example.model.exception.NotFoundException;
+
 import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
@@ -53,7 +55,7 @@ public class JdbcUserRepository implements UserRepository {
             statement.executeUpdate();
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not save user.", e);
+            throw new PersistenceException("Could not save user.", e);
         }
     }
 
@@ -108,7 +110,7 @@ public class JdbcUserRepository implements UserRepository {
             return users;
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not retrieve users by IDs.", e);
         }
     }
@@ -151,7 +153,7 @@ public class JdbcUserRepository implements UserRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not find user.", e);
+            throw new PersistenceException("Could not find user.", e);
         }
     }
 
@@ -187,7 +189,7 @@ public class JdbcUserRepository implements UserRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not check user existence.", e);
+            throw new PersistenceException("Could not check user existence.", e);
         }
     }
 
@@ -213,7 +215,7 @@ public class JdbcUserRepository implements UserRepository {
             return users;
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not retrieve users.", e);
+            throw new PersistenceException("Could not retrieve users.", e);
         }
     }
 
@@ -242,11 +244,11 @@ public class JdbcUserRepository implements UserRepository {
             int affectedRows = statement.executeUpdate();
 
             if (affectedRows == 0) {
-                throw new IllegalStateException("User not found for update.");
+                throw new NotFoundException("User not found for update.");
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not update user.", e);
+            throw new PersistenceException("Could not update user.", e);
         }
     }
 
@@ -261,7 +263,7 @@ public class JdbcUserRepository implements UserRepository {
             statement.executeUpdate();
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not delete user.", e);
+            throw new PersistenceException("Could not delete user.", e);
         }
     }
 

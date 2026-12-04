@@ -3,6 +3,7 @@ package org.example.service;
 import org.example.model.entity.User;
 
 import org.example.model.exception.DomainException;
+import org.example.model.exception.UnauthorizedException;
 
 public class SessionContext {
 
@@ -26,7 +27,7 @@ public class SessionContext {
 
     public void endSession() {
         if (currentUser == null) {
-            throw new DomainException("No user logged in.");
+            throw new UnauthorizedException("No user logged in.");
         }
         currentUser = null;
     }

@@ -51,7 +51,7 @@ public class JdbcReviewRepository implements ReviewRepository {
             statement.executeUpdate();
 
         } catch (SQLException exception) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not save review.", exception);
         }
     }
@@ -100,7 +100,7 @@ public class JdbcReviewRepository implements ReviewRepository {
             return List.copyOf(reviews);
 
         } catch (SQLException exception) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not retrieve product reviews.", exception);
         }
     }

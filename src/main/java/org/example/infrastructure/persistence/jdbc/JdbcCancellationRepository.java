@@ -1,5 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
+import org.example.model.exception.NotFoundException;
 import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.repository.CancellationRepository;
 
@@ -97,7 +98,7 @@ public class JdbcCancellationRepository implements CancellationRepository {
                 }
 
                 if (exception instanceof SQLException sqlException) {
-                    throw new IllegalStateException(
+                    throw new PersistenceException(
                             "Order cancellation transaction failed.",
                             sqlException
                     );
@@ -107,7 +108,7 @@ public class JdbcCancellationRepository implements CancellationRepository {
             }
 
         } catch (SQLException exception) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not access the database for order cancellation.",
                     exception
             );
@@ -131,7 +132,7 @@ public class JdbcCancellationRepository implements CancellationRepository {
 
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
-                    throw new IllegalStateException(
+                    throw new NotFoundException(
                             "Order not found: " + orderId
                     );
                 }
@@ -211,7 +212,7 @@ public class JdbcCancellationRepository implements CancellationRepository {
                 updateStock.setString(2, item.productId());
 
                 if (updateStock.executeUpdate() != 1) {
-                    throw new IllegalStateException(
+                    throw new NotFoundException(
                             "Product not found while restoring stock: "
                                     + item.productId()
                     );
@@ -254,7 +255,7 @@ public class JdbcCancellationRepository implements CancellationRepository {
 
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
-                    throw new IllegalStateException(
+                    throw new NotFoundException(
                             "Payment record not found for order: " + orderId
                     );
                 }

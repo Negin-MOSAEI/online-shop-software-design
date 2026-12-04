@@ -79,7 +79,7 @@ public class JdbcCartRepository implements CartRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not retrieve cart.", e);
         }
     }
@@ -173,7 +173,7 @@ public class JdbcCartRepository implements CartRepository {
                 }
 
                 if (e instanceof SQLException) {
-                    throw new IllegalStateException(
+                    throw new PersistenceException(
                             "Could not save cart.", e);
                 }
 
@@ -181,7 +181,7 @@ public class JdbcCartRepository implements CartRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not complete cart transaction.", e);
         }
     }

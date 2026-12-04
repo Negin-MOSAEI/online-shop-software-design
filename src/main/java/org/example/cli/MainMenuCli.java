@@ -1,6 +1,7 @@
 package org.example.cli;
 
 import org.example.service.UserService;
+import org.example.model.exception.UnauthorizedException;
 
 import java.util.List;
 
@@ -95,7 +96,7 @@ public class MainMenuCli {
         try {
             userService.getCurrentUser();
             action.run();
-        } catch (RuntimeException e) {
+        } catch (UnauthorizedException e) {
             printer.printError("Please log in first.");
         }
     }

@@ -1,4 +1,3 @@
-
 package org.example.infrastructure.persistence.jdbc;
 
 import org.example.infrastructure.persistence.ConnectionProvider;
@@ -49,7 +48,7 @@ public class JdbcAddressRepository implements AddressRepository {
             return addresses;
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not retrieve user addresses.", e
             );
         }
@@ -101,7 +100,7 @@ public class JdbcAddressRepository implements AddressRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not save address.", e);
+            throw new PersistenceException("Could not save address.", e);
         }
     }
 
@@ -159,7 +158,7 @@ public class JdbcAddressRepository implements AddressRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not update address.", e);
+            throw new PersistenceException("Could not update address.", e);
         }
     }
 
@@ -222,7 +221,7 @@ public class JdbcAddressRepository implements AddressRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not delete address.", e);
+            throw new PersistenceException("Could not delete address.", e);
         }
     }
 
@@ -261,7 +260,7 @@ public class JdbcAddressRepository implements AddressRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not change default address.", e
             );
         }

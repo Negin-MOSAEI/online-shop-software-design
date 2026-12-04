@@ -6,6 +6,7 @@ import org.example.model.entity.Payment;
 import org.example.model.entity.User;
 import org.example.model.enums.OrderStatus;
 import org.example.model.exception.DomainException;
+import org.example.model.exception.UnauthorizedException;
 import org.example.model.exception.ValidationException;
 import org.example.model.vo.Money;
 import org.example.repository.CheckoutRepository;
@@ -180,7 +181,7 @@ public class OrderService {
                         "Order not found: " + orderId));
 
         if (!order.getUserId().equals(user.getId())) {
-            throw new DomainException(
+            throw new UnauthorizedException(
                     "Access denied. This order does not belong to you.");
         }
 

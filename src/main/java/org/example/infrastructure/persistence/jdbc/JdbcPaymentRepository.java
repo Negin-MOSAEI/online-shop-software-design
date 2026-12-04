@@ -1,5 +1,7 @@
 package org.example.infrastructure.persistence.jdbc;
 
+import org.example.model.exception.NotFoundException;
+
 import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Payment;
 import org.example.model.enums.PaymentStatus;
@@ -71,7 +73,7 @@ public class JdbcPaymentRepository implements PaymentRepository {
                 rollback(connection, e);
 
                 if (e instanceof SQLException) {
-                    throw new IllegalStateException(
+                    throw new PersistenceException(
                             "Could not save payment.", e);
                 }
 
@@ -79,7 +81,7 @@ public class JdbcPaymentRepository implements PaymentRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not complete payment transaction.", e);
         }
     }
@@ -125,7 +127,7 @@ public class JdbcPaymentRepository implements PaymentRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not find payment.", e);
         }
     }
@@ -161,7 +163,7 @@ public class JdbcPaymentRepository implements PaymentRepository {
                     statement.setString(2, payment.getId());
 
                     if (statement.executeUpdate() == 0) {
-                        throw new IllegalStateException(
+                        throw new NotFoundException(
                                 "Payment not found: " + payment.getId());
                     }
                 }
@@ -175,7 +177,7 @@ public class JdbcPaymentRepository implements PaymentRepository {
                 rollback(connection, e);
 
                 if (e instanceof SQLException) {
-                    throw new IllegalStateException(
+                    throw new PersistenceException(
                             "Could not update payment.", e);
                 }
 
@@ -183,7 +185,7 @@ public class JdbcPaymentRepository implements PaymentRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not complete payment update transaction.", e);
         }
     }

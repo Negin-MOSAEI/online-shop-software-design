@@ -4,6 +4,7 @@ import org.example.model.entity.Product;
 import org.example.model.entity.User;
 
 import org.example.model.exception.DomainException;
+import org.example.model.exception.NotFoundException;
 import org.example.model.exception.ValidationException;
 import org.example.model.vo.CartItem;
 import org.example.model.vo.StockChange;
@@ -36,9 +37,9 @@ public class InventoryService {
 
     private Product getProductById(String id) {
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new DomainException("Product not found or inactive."));
+                .orElseThrow(() -> new NotFoundException("Product not found or inactive."));
         if (!product.isActive()) {
-            throw new DomainException("Product not found or inactive.");
+            throw new NotFoundException("Product not found or inactive.");
         }
         return product;
     }

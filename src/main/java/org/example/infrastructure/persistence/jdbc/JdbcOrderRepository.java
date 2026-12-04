@@ -1,5 +1,7 @@
 package org.example.infrastructure.persistence.jdbc;
 
+import org.example.model.exception.NotFoundException;
+
 import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Order;
 import org.example.model.enums.OrderStatus;
@@ -113,7 +115,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 }
 
                 if (e instanceof SQLException) {
-                    throw new IllegalStateException(
+                    throw new PersistenceException(
                             "Could not save order.", e);
                 }
 
@@ -121,7 +123,7 @@ public class JdbcOrderRepository implements OrderRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not complete order transaction.", e);
         }
     }
@@ -136,7 +138,7 @@ public class JdbcOrderRepository implements OrderRepository {
             return findOrderById(connection, id.trim());
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not find order.", e);
+            throw new PersistenceException("Could not find order.", e);
         }
     }
 
@@ -161,7 +163,7 @@ public class JdbcOrderRepository implements OrderRepository {
             return findOrders(connection, statement);
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not retrieve user orders.", e);
         }
     }
@@ -180,7 +182,7 @@ public class JdbcOrderRepository implements OrderRepository {
             return findOrders(connection, statement);
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not retrieve orders.", e);
         }
     }
@@ -204,12 +206,12 @@ public class JdbcOrderRepository implements OrderRepository {
             statement.setString(2, order.getId());
 
             if (statement.executeUpdate() == 0) {
-                throw new IllegalStateException(
+                throw new NotFoundException(
                         "Order not found: " + order.getId());
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not update order.", e);
+            throw new PersistenceException("Could not update order.", e);
         }
     }
 
@@ -247,7 +249,7 @@ public class JdbcOrderRepository implements OrderRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not verify whether the user purchased the product.", e);
         }
     }

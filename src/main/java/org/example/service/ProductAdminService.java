@@ -4,6 +4,7 @@ import org.example.model.entity.Product;
 import org.example.model.entity.User;
 
 import org.example.model.exception.DomainException;
+import org.example.model.exception.ConflictException;
 import org.example.model.exception.ValidationException;
 import org.example.model.vo.Money;
 import org.example.model.vo.StockChange;
@@ -65,7 +66,7 @@ public void addProduct(Product product) {
         categoryService.getCategoryById(product.getCategoryId());
 
         if (productRepository.findById(product.getId()).isPresent()) {
-            throw new DomainException("Product already exists.");
+            throw new ConflictException("Product already exists.");
         }
 
         productRepository.save(product);

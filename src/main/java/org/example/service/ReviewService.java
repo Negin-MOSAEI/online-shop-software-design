@@ -4,6 +4,7 @@ import org.example.model.entity.Product;
 import org.example.model.entity.Review;
 import org.example.model.entity.User;
 import org.example.model.exception.DomainException;
+import org.example.model.exception.UnauthorizedException;
 import org.example.model.vo.ReviewContent;
 import org.example.repository.ProductRepository;
 import org.example.repository.ReviewRepository;
@@ -40,7 +41,7 @@ public Review addReview(
             User user, String productId, int rating, String comment) {
 
         if (user == null) {
-            throw new DomainException("User must be logged in to add a review.");
+            throw new UnauthorizedException("User must be logged in to add a review.");
         }
 
         if (!purchaseVerifier.hasPurchased(user.getId(), productId)) {

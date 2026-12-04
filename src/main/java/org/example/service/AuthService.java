@@ -3,6 +3,8 @@ package org.example.service;
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
 import org.example.model.exception.DomainException;
+import org.example.model.exception.ConflictException;
+import org.example.model.exception.UnauthorizedException;
 import org.example.model.exception.ValidationException;
 import org.example.model.vo.Address;
 import org.example.model.vo.ContactInfo;
@@ -65,13 +67,13 @@ public class AuthService {
 
         if (contact.getEmail() != null
                 && userRepository.existsByEmail(contact.getEmail())) {
-            throw new DomainException("Email already exists.");
+            throw new ConflictException("Email already exists.");
         }
 
         if (contact.getPhoneNumber() != null
                 && userRepository.existsByPhoneNumber(
                         contact.getPhoneNumber())) {
-            throw new DomainException("Phone number already exists.");
+            throw new ConflictException("Phone number already exists.");
         }
 
         User user = new User(
@@ -110,7 +112,7 @@ public class AuthService {
         if (!user.isActive()
                 || !passwordEncoder.verify(
                         password, user.getPasswordHash())) {
-            throw new DomainException(
+            throw new UnauthorizedException(
                     "Invalid email/phone or password.");
         }
 

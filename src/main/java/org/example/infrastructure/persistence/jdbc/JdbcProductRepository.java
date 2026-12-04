@@ -1,5 +1,7 @@
 package org.example.infrastructure.persistence.jdbc;
 
+import org.example.model.exception.NotFoundException;
+
 import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Product;
 import org.example.model.vo.Money;
@@ -49,7 +51,7 @@ public class JdbcProductRepository implements ProductRepository {
             statement.executeUpdate();
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not save product.", e);
+            throw new PersistenceException("Could not save product.", e);
         }
     }
 
@@ -71,7 +73,7 @@ public class JdbcProductRepository implements ProductRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not find product.", e);
+            throw new PersistenceException("Could not find product.", e);
         }
     }
 
@@ -93,7 +95,7 @@ public class JdbcProductRepository implements ProductRepository {
             return products;
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not retrieve products.", e);
+            throw new PersistenceException("Could not retrieve products.", e);
         }
     }
 
@@ -122,12 +124,12 @@ public class JdbcProductRepository implements ProductRepository {
             statement.setString(7, product.getId());
 
             if (statement.executeUpdate() == 0) {
-                throw new IllegalStateException(
+                throw new NotFoundException(
                         "Product not found: " + product.getId());
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not update product details.", e);
+            throw new PersistenceException("Could not update product details.", e);
         }
     }
 
@@ -151,7 +153,7 @@ public class JdbcProductRepository implements ProductRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException("Could not increment product view count.", e);
+            throw new PersistenceException("Could not increment product view count.", e);
         }
     }
     private void bindProduct(

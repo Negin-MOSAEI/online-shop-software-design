@@ -1,5 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
+import org.example.model.exception.NotFoundException;
 import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Order;
 import org.example.model.entity.Payment;
@@ -72,7 +73,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 rollback(connection, e);
 
                 if (e instanceof SQLException) {
-                    throw new IllegalStateException(
+                    throw new PersistenceException(
                             "Could not complete checkout.", e);
                 }
 
@@ -80,7 +81,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
             }
 
         } catch (SQLException e) {
-            throw new IllegalStateException(
+            throw new PersistenceException(
                     "Could not open checkout database transaction.", e);
         }
     }
@@ -176,7 +177,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
 
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
-                    throw new IllegalStateException(
+                    throw new NotFoundException(
                             "Cart not found for user: " + userId);
                 }
 

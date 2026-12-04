@@ -2,6 +2,8 @@ package org.example.service;
 
 import org.example.model.entity.Category;
 import org.example.model.exception.DomainException;
+import org.example.model.exception.ConflictException;
+import org.example.model.exception.NotFoundException;
 import org.example.repository.CategoryRepository;
 
 import java.util.List;
@@ -26,7 +28,7 @@ public class CategoryService {
         }
 
         if (categoryRepository.findById(category.getId()).isPresent()) {
-            throw new DomainException("Category already exists.");
+            throw new ConflictException("Category already exists.");
         }
 
         categoryRepository.save(category);
@@ -34,10 +36,10 @@ public class CategoryService {
 
     public Category getCategoryById(String id) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new DomainException("Category not found."));
+                .orElseThrow(() -> new NotFoundException("Category not found."));
 
         if (!category.isActive()) {
-            throw new DomainException("Category not found.");
+            throw new NotFoundException("Category not found.");
         }
 
         return category;
@@ -55,7 +57,7 @@ public class CategoryService {
 
     public void setCategoryActive(String id, boolean active) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new DomainException("Category not found."));
+                .orElseThrow(() -> new NotFoundException("Category not found."));
 
         if (active) {
             category.activate();
