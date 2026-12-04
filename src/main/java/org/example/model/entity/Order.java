@@ -81,6 +81,25 @@ public class Order {
         if (newStatus == null) {
             throw new ValidationException("Order status cannot be null.");
         }
+
+        if (this.status == newStatus) {
+            return;
+        }
+
+        boolean allowed = switch (this.status) {
+            case PENDING -> newStatus == OrderStatus.CANCELLED;
+            case CONFIRMED -> newStatus == OrderStatus.PROCESSING;
+            case PROCESSING -> newStatus == OrderStatus.SHIPPED;
+            case SHIPPED -> newStatus == OrderStatus.DELIVERED;
+            case DELIVERED, CANCELLED -> false;
+        };
+
+        if (!allowed) {
+            throw new DomainException(
+                    "Invalid order status transition: "
+                            + this.status + " -> " + newStatus);
+        }
+
         this.status = newStatus;
     }
 

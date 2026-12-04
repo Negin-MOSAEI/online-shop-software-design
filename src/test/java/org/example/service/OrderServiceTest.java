@@ -293,6 +293,58 @@ class OrderServiceTest {
     }
 
     @Test
+    void checkoutShouldRejectStaleCartSnapshot() {
+        // Create a valid order to reuse its matching order items.
+        cartService.addProduct(productId, ORDER_QUANTITY);
+        Order existingOrder = orderService.placeOrder(addressId);
+
+        // Add the same items to the cart for another checkout.
+        cartService.addProduct(productId, ORDER_QUANTITY);
+
+        // Capture the cart before it changes.
+        var staleCartItems = cartService.getCartItems();
+
+        int stockBeforeCheckout =
+                productService.getProductById(productId)
+                        .getStockQuantity();
+
+        // Change the persisted cart after taking the snapshot.
+        cartService.updateProductQuantity(
+                productId,
+                ORDER_QUANTITY + 1
+        );
+
+        Payment payment = new Payment(
+                UUID.randomUUID().toString(),
+                existingOrder.getId(),
+                existingOrder.getTotalAmount()
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> checkoutRepository.completeCheckout(
+                        userId,
+                        staleCartItems,
+                        existingOrder,
+                        payment
+                )
+        );
+
+        // No stock should be deducted.
+        assertEquals(
+                stockBeforeCheckout,
+                productService.getProductById(productId)
+                        .getStockQuantity()
+        );
+
+        // The updated cart must remain intact.
+        assertEquals(
+                ORDER_QUANTITY + 1,
+                cartService.getCartItems().get(0).getQuantity()
+        );
+    }
+
+    @Test
     void checkoutFailureShouldRollbackStockHistoryAndCartChanges()
             throws SQLException {
         // First, complete a valid checkout.
@@ -382,6 +434,34 @@ class OrderServiceTest {
         assertTrue(
                 orderService.hasUserPurchasedProduct(userId, productId)
         );
+    }
+
+    @Test
+    void paymentAmountMismatchShouldPersistFailedStatus() {
+        cartService.addProduct(productId, ORDER_QUANTITY);
+
+        Order order = orderService.placeOrder(addressId);
+
+        assertThrows(
+                org.example.model.exception.DomainException.class,
+                () -> orderService.verifyPayment(
+                        order.getId(),
+                        "TX-MISMATCH-" + UUID.randomUUID(),
+                        Money.of("200.00")
+                )
+        );
+
+        Payment savedPayment =
+                paymentRepository.findByOrderId(order.getId())
+                        .orElseThrow();
+
+        Order savedOrder =
+                orderRepository.findById(order.getId())
+                        .orElseThrow();
+
+        assertEquals(PaymentStatus.FAILED, savedPayment.getStatus());
+        assertEquals(OrderStatus.PENDING, savedOrder.getStatus());
+        assertFalse(savedOrder.isPaid());
     }
 
     @Test

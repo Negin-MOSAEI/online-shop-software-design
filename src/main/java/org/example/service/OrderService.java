@@ -5,6 +5,7 @@ import org.example.model.entity.Payment;
 import org.example.model.entity.Product;
 import org.example.model.entity.User;
 import org.example.model.enums.OrderStatus;
+import org.example.model.enums.PaymentStatus;
 import org.example.model.enums.UserRole;
 import org.example.model.exception.DomainException;
 import org.example.model.exception.ValidationException;
@@ -196,10 +197,16 @@ public class OrderService {
             String transactionId,
             Money paidAmount
     ) {
-        Order order = getOrderByIdInternal(orderId);
+        Order order = getUserOrderDetails(orderId);
 
         if (order.isPaid()) {
             throw new DomainException("Order has already been paid.");
+        }
+
+        if (!order.isPayable()) {
+            throw new DomainException(
+                    "Order is not payable in its current status: "
+                            + order.getStatus());
         }
 
         Payment payment = getPaymentByOrderId(order.getId());
@@ -207,7 +214,16 @@ public class OrderService {
         PaymentTransaction transaction =
                 new PaymentTransaction(transactionId, paidAmount);
 
-        payment.verifyTransaction(transaction);
+        try {
+            payment.verifyTransaction(transaction);
+        } catch (DomainException exception) {
+            if (payment.getStatus() == PaymentStatus.FAILED) {
+                paymentRepository.update(payment);
+            }
+
+            throw exception;
+        }
+
         order.markPaid();
 
         paymentConfirmationRepository.confirmPayment(payment, order);

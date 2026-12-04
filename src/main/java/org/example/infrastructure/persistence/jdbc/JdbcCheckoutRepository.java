@@ -38,8 +38,16 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 // while this checkout is being completed.
                 String cartId = lockUserCart(connection, userId);
 
-                // Aggregate quantities and process products in sorted order.
+                // Re-read the cart after acquiring its row lock.
+                // This prevents checkout from using stale cart contents.
                 Map<String, Integer> quantities = aggregateCartItems(cartItems);
+                Map<String, Integer> storedQuantities =
+                        loadCartQuantities(connection, cartId);
+
+                if (!quantities.equals(storedQuantities)) {
+                    throw new IllegalStateException(
+                            "Cart changed during checkout. Please try again.");
+                }
 
                 decreaseStock(connection, quantities, order.getId());
 
@@ -166,6 +174,35 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
                 return result.getString("id");
             }
         }
+    }
+
+    private Map<String, Integer> loadCartQuantities(
+            Connection connection,
+            String cartId) throws SQLException {
+
+        String sql = """
+                SELECT product_id, quantity
+                FROM cart_items
+                WHERE cart_id = ?
+                ORDER BY product_id
+                """;
+
+        Map<String, Integer> quantities = new TreeMap<>();
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, cartId);
+
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    quantities.put(
+                            result.getString("product_id"),
+                            result.getInt("quantity")
+                    );
+                }
+            }
+        }
+
+        return quantities;
     }
 
     private void decreaseStock(

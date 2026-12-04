@@ -165,6 +165,8 @@ class JdbcOrderRepositoryTest {
 
         orderRepository.save(order);
 
+        order.markPaid();
+        order.updateStatus(OrderStatus.PROCESSING);
         order.updateStatus(OrderStatus.SHIPPED);
         orderRepository.update(order);
 
