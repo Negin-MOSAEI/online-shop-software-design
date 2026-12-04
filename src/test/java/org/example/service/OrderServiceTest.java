@@ -65,7 +65,8 @@ class OrderServiceTest {
 
     private UserService userService;
     private CategoryService categoryService;
-    private ProductService productService;
+    private CatalogService catalogService;
+    private ProductAdminService productAdminService;
     private CartService cartService;
     private OrderService orderService;
 
@@ -92,20 +93,22 @@ class OrderServiceTest {
 
         categoryService = new CategoryService(categoryRepository);
 
-        productService = new ProductService(
+        catalogService = new CatalogService(
+                categoryService,
+                productRepository
+        );
+
+        productAdminService = new ProductAdminService(
                 categoryService,
                 productRepository,
-                new org.example.infrastructure.persistence.jdbc.JdbcReviewRepository(new org.example.infrastructure.persistence.EnvConnectionProvider()),
-                new org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository(new org.example.infrastructure.persistence.EnvConnectionProvider()),
                 new org.example.infrastructure.persistence.jdbc.JdbcProductInventoryRepository(new org.example.infrastructure.persistence.EnvConnectionProvider()),
-                new org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository(new org.example.infrastructure.persistence.EnvConnectionProvider()),
-                orderRepository::hasUserPurchasedProduct,
-                new org.example.infrastructure.id.UuidGenerator()
+                new org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository(new org.example.infrastructure.persistence.EnvConnectionProvider()),
+                catalogService
         );
 
         cartService = new CartService(
                 userService,
-                productService,
+                catalogService,
                 cartRepository,
                 new org.example.infrastructure.id.UuidGenerator()
         );
@@ -113,7 +116,7 @@ class OrderServiceTest {
         orderService = new OrderService(
                 userService,
                 cartService,
-                productService,
+                catalogService,
                 checkoutRepository,
                 orderRepository,
                 paymentRepository,
@@ -149,7 +152,7 @@ class OrderServiceTest {
 
         productId = UUID.randomUUID().toString();
 
-        productService.addProduct(
+        productAdminService.addProduct(
                 new Product(
                         productId,
                         "Order Test Product",
@@ -291,7 +294,7 @@ class OrderServiceTest {
 
         // The ordered quantity should be deducted from stock.
         Product updatedProduct =
-                productService.getProductById(productId);
+                catalogService.getProductById(productId);
 
         assertEquals(
                 INITIAL_STOCK - ORDER_QUANTITY,
@@ -315,7 +318,7 @@ class OrderServiceTest {
         var staleCartItems = cartService.getCartItems();
 
         int stockBeforeCheckout =
-                productService.getProductById(productId)
+                catalogService.getProductById(productId)
                         .getStockQuantity();
 
         // Change the persisted cart after taking the snapshot.
@@ -343,7 +346,7 @@ class OrderServiceTest {
         // No stock should be deducted.
         assertEquals(
                 stockBeforeCheckout,
-                productService.getProductById(productId)
+                catalogService.getProductById(productId)
                         .getStockQuantity()
         );
 
@@ -363,7 +366,7 @@ class OrderServiceTest {
         Order existingOrder = orderService.placeOrder(addressId);
 
         int stockBeforeFailedCheckout =
-                productService.getProductById(productId)
+                catalogService.getProductById(productId)
                         .getStockQuantity();
 
         int historyCountBeforeFailedCheckout = queryInt(
@@ -397,7 +400,7 @@ class OrderServiceTest {
         // Stock changes must have been rolled back.
         assertEquals(
                 stockBeforeFailedCheckout,
-                productService.getProductById(productId)
+                catalogService.getProductById(productId)
                         .getStockQuantity()
         );
 

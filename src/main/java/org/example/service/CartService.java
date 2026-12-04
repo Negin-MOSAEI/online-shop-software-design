@@ -13,24 +13,24 @@ public class CartService {
 
     private final CartRepository cartRepository;
     private final UserService userService;
-    private final ProductService productService;
+    private final CatalogService catalogService;
     private final org.example.service.port.IdGenerator idGenerator;
 
     public CartService(
             UserService userService,
-            ProductService productService,
+            CatalogService catalogService,
             CartRepository cartRepository,
             org.example.service.port.IdGenerator idGenerator) {
 
         if (userService == null
-                || productService == null
+                || catalogService == null
                 || cartRepository == null
                 || idGenerator == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
         this.userService = userService;
-        this.productService = productService;
+        this.catalogService = catalogService;
         this.cartRepository = cartRepository;
         this.idGenerator = idGenerator;
     }
@@ -41,7 +41,7 @@ public class CartService {
         }
 
         String userId = userService.getCurrentUser().getId();
-        Product product = productService.getProductById(productId);
+        Product product = catalogService.getProductById(productId);
         Cart cart = getOrCreateCart(userId);
 
         int existing = 0;
@@ -73,7 +73,7 @@ public class CartService {
 
     public void updateProductQuantity(String productId, int quantity) {
         String userId = userService.getCurrentUser().getId();
-        Product product = productService.getProductById(productId);
+        Product product = catalogService.getProductById(productId);
 
         if (quantity <= 0) {
             throw new DomainException("Quantity must be positive.");
@@ -111,7 +111,7 @@ public class CartService {
 
         for (CartItem item : getCartItems()) {
             total = total.add(
-                    productService.getProductById(item.getProductId())
+                    catalogService.getProductById(item.getProductId())
                             .getPrice()
                             .multiply(item.getQuantity())
             );

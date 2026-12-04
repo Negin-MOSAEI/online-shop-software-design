@@ -27,7 +27,7 @@ public class OrderService {
 
     private final UserService userService;
     private final CartService cartService;
-    private final ProductService productService;
+    private final CatalogService catalogService;
     private final CheckoutRepository checkoutRepository;
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
@@ -37,7 +37,7 @@ public class OrderService {
     public OrderService(
             UserService userService,
             CartService cartService,
-            ProductService productService,
+            CatalogService catalogService,
             CheckoutRepository checkoutRepository,
             OrderRepository orderRepository,
             PaymentRepository paymentRepository,
@@ -46,7 +46,7 @@ public class OrderService {
     ) {
         if (userService == null
                 || cartService == null
-                || productService == null
+                || catalogService == null
                 || checkoutRepository == null
                 || orderRepository == null
                 || paymentRepository == null
@@ -57,7 +57,7 @@ public class OrderService {
 
         this.userService = userService;
         this.cartService = cartService;
-        this.productService = productService;
+        this.catalogService = catalogService;
         this.checkoutRepository = checkoutRepository;
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
@@ -74,7 +74,7 @@ public class OrderService {
         }
 
         for (CartItem item : cartService.getCartItems()) {
-            Product product = productService.getProductById(item.getProductId());
+            Product product = catalogService.getProductById(item.getProductId());
 
             if (product.getStockQuantity() < item.getQuantity()) {
                 throw new DomainException(
@@ -108,7 +108,7 @@ public class OrderService {
 
         for (CartItem cartItem : cartItems) {
             Product product =
-                    productService.getProductById(cartItem.getProductId());
+                    catalogService.getProductById(cartItem.getProductId());
 
             if (!product.isActive()) {
                 throw new DomainException(

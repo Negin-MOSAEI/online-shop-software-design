@@ -53,20 +53,45 @@ public class Main {
         CategoryService categoryService =
                 new CategoryService(new JdbcCategoryRepository(connectionProvider));
 
-        ProductService productService = new ProductService(
+        JdbcProductRepository productRepository = new JdbcProductRepository(connectionProvider);
+        org.example.infrastructure.persistence.jdbc.JdbcReviewRepository reviewRepository =
+                new org.example.infrastructure.persistence.jdbc.JdbcReviewRepository(connectionProvider);
+        org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository stockChangeRepository =
+                new org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository(connectionProvider);
+        org.example.infrastructure.persistence.jdbc.JdbcProductInventoryRepository productInventoryRepository =
+                new org.example.infrastructure.persistence.jdbc.JdbcProductInventoryRepository(connectionProvider);
+        org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository reviewSubmissionRepository =
+                new org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository(connectionProvider);
+
+        CatalogService catalogService = new CatalogService(
                 categoryService,
-                new JdbcProductRepository(connectionProvider),
-                new org.example.infrastructure.persistence.jdbc.JdbcReviewRepository(connectionProvider),
-                new org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository(connectionProvider),
-                new org.example.infrastructure.persistence.jdbc.JdbcProductInventoryRepository(connectionProvider),
-                new org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository(connectionProvider),
+                productRepository
+        );
+
+        InventoryService inventoryService = new InventoryService(
+                productRepository,
+                stockChangeRepository
+        );
+
+        ReviewService reviewService = new ReviewService(
+                reviewRepository,
+                reviewSubmissionRepository,
                 orderRepository::hasUserPurchasedProduct,
+                catalogService,
                 idGenerator
+        );
+
+        ProductAdminService productAdminService = new ProductAdminService(
+                categoryService,
+                productRepository,
+                productInventoryRepository,
+                stockChangeRepository,
+                catalogService
         );
 
         CartService cartService = new CartService(
                 userService,
-                productService,
+                catalogService,
                 new JdbcCartRepository(connectionProvider),
                 idGenerator
         );
@@ -74,7 +99,7 @@ public class Main {
         OrderService orderService = new OrderService(
                 userService,
                 cartService,
-                productService,
+                catalogService,
                 new JdbcCheckoutRepository(connectionProvider),
                 orderRepository,
                 paymentRepository,
@@ -87,16 +112,25 @@ public class Main {
                 userRepository,
                 addressRepository,
                 categoryService,
-                productService
+                catalogService,
+                productAdminService
         );
 
         UserCli userCli = new UserCli(userService, input, printer);
 
         ProductCli productCli = new ProductCli(
-                productService, userService, orderService, input, printer);
+                catalogService,
+                inventoryService,
+                reviewService,
+                productAdminService,
+                userService,
+                orderService,
+                input,
+                printer
+        );
 
         CategoryCli categoryCli = new CategoryCli(
-                categoryService, productService, input, printer);
+                categoryService, catalogService, input, printer);
 
         CartCli cartCli = new CartCli(cartService, input, printer);
 
@@ -119,7 +153,8 @@ public class Main {
             UserRepository userRepository,
             AddressRepository addressRepository,
             CategoryService categoryService,
-            ProductService productService
+            CatalogService catalogService,
+            ProductAdminService productAdminService
     ) {
         if (!userRepository.existsByEmail("admin@shop.com")) {
             userService.registerWithRole(
@@ -167,29 +202,29 @@ public class Main {
                     "Headphones and speakers"));
         }
 
-        if (productService.findProductById("P-101").isEmpty()) {
-            productService.addProduct(new Product(
+        if (catalogService.findProductById("P-101").isEmpty()) {
+            productAdminService.addProduct(new Product(
                     "P-101", "MacBook Air M3",
                     "13-inch Apple Silicon laptop, 16GB RAM",
                     "Apple", Money.of("1250.00"), "CAT-1", 10));
         }
 
-        if (productService.findProductById("P-102").isEmpty()) {
-            productService.addProduct(new Product(
+        if (catalogService.findProductById("P-102").isEmpty()) {
+            productAdminService.addProduct(new Product(
                     "P-102", "ThinkPad X1 Carbon",
                     "Business ultrabook, Intel Core Ultra 7",
                     "Lenovo", Money.of("1400.00"), "CAT-1", 5));
         }
 
-        if (productService.findProductById("P-201").isEmpty()) {
-            productService.addProduct(new Product(
+        if (catalogService.findProductById("P-201").isEmpty()) {
+            productAdminService.addProduct(new Product(
                     "P-201", "Galaxy S24 Ultra",
                     "Flagship smartphone with S-Pen, 256GB",
                     "Samsung", Money.of("1100.00"), "CAT-2", 15));
         }
 
-        if (productService.findProductById("P-301").isEmpty()) {
-            productService.addProduct(new Product(
+        if (catalogService.findProductById("P-301").isEmpty()) {
+            productAdminService.addProduct(new Product(
                     "P-301", "WH-1000XM5",
                     "Wireless noise-canceling headphones",
                     "Sony", Money.of("350.00"), "CAT-3", 20));
