@@ -2,325 +2,128 @@ package org.example.service;
 
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
-import org.example.model.exception.DomainException;
-import org.example.model.exception.ValidationException;
 import org.example.model.vo.Address;
-import org.example.model.vo.ContactInfo;
 import org.example.repository.AddressRepository;
 import org.example.repository.UserRepository;
+import org.example.security.PasswordEncoder;
+import org.example.service.port.IdGenerator;
 
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Compatibility facade.
+ * Business logic is delegated to focused services.
+ */
 public class UserService {
 
-    private final UserRepository userRepository;
-    private final AddressRepository addressRepository;
-    private final Map<String, String> resetTokens = new HashMap<>();
-    private final org.example.security.PasswordEncoder passwordEncoder;
-    private final org.example.service.port.IdGenerator idGenerator;
-
-    private User currentUser;
-
+    private final SessionContext sessionContext;
+    private final AuthService authService;
+    private final PasswordResetService passwordResetService;
+    private final ProfileService profileService;
+    private final AddressService addressService;
 
     public UserService(
             UserRepository userRepository,
             AddressRepository addressRepository,
-            org.example.security.PasswordEncoder passwordEncoder,
-            org.example.service.port.IdGenerator idGenerator
+            PasswordEncoder passwordEncoder,
+            IdGenerator idGenerator
     ) {
-        if (userRepository == null || addressRepository == null || passwordEncoder == null || idGenerator == null) {
-            throw new IllegalArgumentException(
-                    "Repositories cannot be null.");
-        }
+        this.sessionContext = new SessionContext();
 
-        this.userRepository = userRepository;
-        this.addressRepository = addressRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.idGenerator = idGenerator;
+        this.authService = new AuthService(
+                userRepository,
+                addressRepository,
+                passwordEncoder,
+                idGenerator,
+                sessionContext
+        );
+
+        this.passwordResetService = new PasswordResetService(
+                userRepository,
+                passwordEncoder,
+                idGenerator,
+                sessionContext
+        );
+
+        this.profileService = new ProfileService(
+                userRepository,
+                addressRepository,
+                sessionContext
+        );
+
+        this.addressService = new AddressService(
+                addressRepository,
+                sessionContext
+        );
     }
 
     public User register(
-            String fullName,
-            String email,
-            String phone,
-            String password
+            String fullName, String email, String phone, String password
     ) {
-        return registerWithRole(
-                fullName, email, phone, password, UserRole.CUSTOMER);
+        return authService.register(fullName, email, phone, password);
     }
 
     public User registerWithRole(
-            String fullName,
-            String email,
-            String phone,
-            String password,
-            UserRole role
+            String fullName, String email, String phone,
+            String password, UserRole role
     ) {
-        ContactInfo contact = new ContactInfo(email, phone);
-
-        if (contact.getEmail() != null
-                && userRepository.existsByEmail(contact.getEmail())) {
-            throw new DomainException("Email already exists.");
-        }
-
-        if (contact.getPhoneNumber() != null
-                && userRepository.existsByPhoneNumber(
-                        contact.getPhoneNumber())) {
-            throw new DomainException("Phone number already exists.");
-        }
-
-        User user = new User(
-                idGenerator.generate(),
-                fullName,
-                contact,
-                hashPassword(password),
-                role
-        );
-
-        userRepository.save(user);
-        return user;
+        return authService.registerWithRole(
+                fullName, email, phone, password, role);
     }
 
     public User login(String identifier, String password) {
-        if (identifier == null || identifier.isBlank()) {
-            throw new ValidationException(
-                    "Email or phone number cannot be empty.");
-        }
-
-        if (password == null || password.isBlank()) {
-            throw new ValidationException("Password cannot be empty.");
-        }
-
-        String normalized = identifier.trim();
-
-        Optional<User> result = normalized.contains("@")
-                ? userRepository.findByEmail(
-                        normalized.toLowerCase(Locale.ROOT))
-                : userRepository.findByPhoneNumber(normalized);
-
-        User user = result.orElseThrow(
-                () -> new DomainException(
-                        "Invalid email/phone or password."));
-
-        if (!user.isActive()
-                || !verifyPassword(password, user.getPasswordHash())) {
-            throw new DomainException(
-                    "Invalid email/phone or password.");
-        }
-
-        // Upgrade legacy SHA-256 hashes after a successful login.
-        if (passwordEncoder.needsUpgrade(user.getPasswordHash())) {
-            user.changePasswordHash(hashPassword(password));
-            userRepository.update(user);
-        }
-
-        loadAddresses(user);
-        currentUser = user;
-        return user;
+        return authService.login(identifier, password);
     }
 
     public void logout() {
-        if (currentUser == null) {
-            throw new DomainException("No user logged in.");
-        }
-        currentUser = null;
+        authService.logout();
     }
 
     public User getCurrentUser() {
-        if (currentUser == null) {
-            throw new DomainException("Please log in.");
-        }
-        return currentUser;
+        return sessionContext.getCurrentUser();
     }
 
     public User requireAdmin() {
-        User user = getCurrentUser();
-
-        if (user.getRole() != UserRole.ADMIN) {
-            throw new DomainException(
-                    "Access denied. Admin privileges required.");
-        }
-        return user;
+        return sessionContext.requireAdmin();
     }
 
     public boolean isLoggedIn() {
-        return currentUser != null;
+        return sessionContext.isLoggedIn();
     }
 
     public User findById(String userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(
-                        () -> new DomainException("User not found."));
-
-        loadAddresses(user);
-        return user;
+        return profileService.findById(userId);
     }
 
     public User findByEmail(String email) {
-        if (email == null || email.isBlank()) {
-            throw new ValidationException("Email cannot be empty.");
-        }
-
-        User user = userRepository.findByEmail(
-                email.trim().toLowerCase(Locale.ROOT))
-                .orElseThrow(
-                        () -> new DomainException("User not found."));
-
-        loadAddresses(user);
-        return user;
+        return profileService.findByEmail(email);
     }
 
     public Optional<String> requestPasswordReset(String identifier) {
-        if (identifier == null || identifier.isBlank()) {
-            throw new ValidationException(
-                    "Email or phone number cannot be empty.");
-        }
-
-        String normalized = identifier.trim();
-
-        Optional<User> result = normalized.contains("@")
-                ? userRepository.findByEmail(
-                        normalized.toLowerCase(Locale.ROOT))
-                : userRepository.findByPhoneNumber(normalized);
-
-        if (result.isEmpty()) {
-            return Optional.empty();
-        }
-
-        String token = idGenerator.generate();
-        resetTokens.put(token, result.get().getId());
-        return Optional.of(token);
+        return passwordResetService.requestPasswordReset(identifier);
     }
 
     public void resetPassword(String token, String newPassword) {
-        String userId = resetTokens.remove(token);
-
-        if (userId == null) {
-            throw new DomainException("Invalid token.");
-        }
-
-        User user = userRepository.findById(userId)
-                .orElseThrow(
-                        () -> new DomainException("User not found."));
-
-        user.changePasswordHash(hashPassword(newPassword));
-        userRepository.update(user);
-
-        if (currentUser != null
-                && currentUser.getId().equals(userId)) {
-            currentUser = user;
-        }
+        passwordResetService.resetPassword(token, newPassword);
     }
 
-    public void updateProfile(
-            String fullName,
-            String email,
-            String phone
-    ) {
-        User user = getCurrentUser();
-        ContactInfo updated = new ContactInfo(email, phone);
-
-        if (updated.getEmail() != null) {
-            Optional<User> owner =
-                    userRepository.findByEmail(updated.getEmail());
-
-            if (owner.isPresent()
-                    && !owner.get().getId().equals(user.getId())) {
-                throw new DomainException("Email already used.");
-            }
-        }
-
-        if (updated.getPhoneNumber() != null) {
-            Optional<User> owner =
-                    userRepository.findByPhoneNumber(
-                            updated.getPhoneNumber());
-
-            if (owner.isPresent()
-                    && !owner.get().getId().equals(user.getId())) {
-                throw new DomainException("Phone number already used.");
-            }
-        }
-
-        user.editProfile(fullName, updated);
-        userRepository.update(user);
+    public void updateProfile(String fullName, String email, String phone) {
+        profileService.updateProfile(fullName, email, phone);
     }
 
     public void addAddress(Address address) {
-        User user = getCurrentUser();
-
-        user.addAddress(address);
-        Address storedAddress = user.getAddress(address.getId());
-
-        addressRepository.save(user.getId(), storedAddress);
+        addressService.addAddress(address);
     }
 
     public void updateAddress(Address address) {
-        User user = getCurrentUser();
-
-        user.updateAddress(address);
-        Address updatedAddress = user.getAddress(address.getId());
-
-        addressRepository.update(user.getId(), updatedAddress);
+        addressService.updateAddress(address);
     }
 
     public void removeAddress(String addressId) {
-        User user = getCurrentUser();
-        Address removed = user.getAddress(addressId);
-
-        String replacementId = null;
-
-        if (removed.isDefaultAddress()) {
-            replacementId = user.getAddresses().stream()
-                    .filter(address ->
-                            !address.getId().equals(addressId))
-                    .map(Address::getId)
-                    .findFirst()
-                    .orElse(null);
-        }
-
-        addressRepository.delete(
-                user.getId(), addressId, replacementId);
-
-        user.removeAddress(addressId);
+        addressService.removeAddress(addressId);
     }
 
     public void setDefaultAddress(String addressId) {
-        User user = getCurrentUser();
-
-        addressRepository.setDefault(user.getId(), addressId);
-        user.setDefaultAddress(addressId);
-    }
-
-    private void loadAddresses(User user) {
-        // The in-memory repository may return the same User instance.
-        if (!user.getAddresses().isEmpty()) {
-            return;
-        }
-
-        List<Address> addresses =
-                addressRepository.findByUserId(user.getId());
-
-        for (Address address : addresses) {
-            user.addAddress(address);
-        }
-    }
-
-    private String hashPassword(String password) {
-        if (password == null || password.length() < 8) {
-            throw new ValidationException(
-                    "Password must be at least 8 characters.");
-        }
-
-        return passwordEncoder.hash(password);
-    }
-
-    private boolean verifyPassword(String password, String stored) {
-        return passwordEncoder.verify(password, stored);
+        addressService.setDefaultAddress(addressId);
     }
 }
-
