@@ -25,9 +25,6 @@ public class OrderCli {
         this.printer = printer;
     }
 
-    public OrderCli(OrderService service, ConsolePrinter printer) {
-        this(service, null, null, printer);
-    }
 
     public void showMenu() {
         boolean running = true;

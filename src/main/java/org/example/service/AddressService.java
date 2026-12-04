@@ -42,23 +42,27 @@ public class AddressService {
 
     public void removeAddress(String addressId) {
         User user = sessionContext.getCurrentUser();
+
+        // getAddress validates the ID and returns the matching address.
         Address removed = user.getAddress(addressId);
+        String normalizedAddressId = removed.getId();
 
         String replacementId = null;
 
         if (removed.isDefaultAddress()) {
             replacementId = user.getAddresses().stream()
                     .filter(address ->
-                            !address.getId().equals(addressId))
+                            !address.getId().equals(normalizedAddressId))
                     .map(Address::getId)
                     .findFirst()
                     .orElse(null);
         }
 
+        // Persist first so a database failure does not mutate the user.
         addressRepository.delete(
-                user.getId(), addressId, replacementId);
+                user.getId(), normalizedAddressId, replacementId);
 
-        user.removeAddress(addressId);
+        user.removeAddress(normalizedAddressId);
     }
 
     public void setDefaultAddress(String addressId) {
