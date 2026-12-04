@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Order;
 import org.example.model.enums.OrderStatus;
 import org.example.model.exception.ValidationException;
@@ -19,6 +19,15 @@ import java.util.List;
 import java.util.Optional;
 
 public class JdbcOrderRepository implements OrderRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcOrderRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     private static final String ORDER_COLUMNS = """
             id, user_id, total_amount, status, created_at,
@@ -49,7 +58,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 VALUES (?, ?, ?, ?, ?)
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {
@@ -121,7 +130,7 @@ public class JdbcOrderRepository implements OrderRepository {
             throw new ValidationException("Order ID cannot be empty.");
         }
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             return findOrderById(connection, id.trim());
 
         } catch (SQLException e) {
@@ -142,7 +151,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 ORDER BY created_at DESC
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, userId.trim());
@@ -163,7 +172,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 ORDER BY created_at DESC
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             return findOrders(connection, statement);
@@ -186,7 +195,7 @@ public class JdbcOrderRepository implements OrderRepository {
                 WHERE id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, order.getStatus().name());

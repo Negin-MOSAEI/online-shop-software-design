@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Category;
 import org.example.repository.CategoryRepository;
 
@@ -13,6 +13,15 @@ import java.util.List;
 import java.util.Optional;
 
 public class JdbcCategoryRepository implements CategoryRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcCategoryRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public void save(Category category) {
@@ -21,7 +30,7 @@ public class JdbcCategoryRepository implements CategoryRepository {
                 VALUES (?, ?, ?, ?)
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, category.getId());
@@ -44,7 +53,7 @@ public class JdbcCategoryRepository implements CategoryRepository {
                 WHERE id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, id);
@@ -72,7 +81,7 @@ public class JdbcCategoryRepository implements CategoryRepository {
 
         List<Category> categories = new ArrayList<>();
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet result = statement.executeQuery()) {
 
@@ -95,7 +104,7 @@ public class JdbcCategoryRepository implements CategoryRepository {
                 WHERE id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, category.getName());

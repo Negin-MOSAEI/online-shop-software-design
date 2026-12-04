@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Order;
 import org.example.model.entity.Payment;
 import org.example.model.exception.ValidationException;
@@ -20,6 +20,15 @@ import java.util.Map;
 import java.util.TreeMap;
 
 public class JdbcCheckoutRepository implements CheckoutRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcCheckoutRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public void completeCheckout(
@@ -30,7 +39,7 @@ public class JdbcCheckoutRepository implements CheckoutRepository {
 
         validateCheckout(userId, cartItems, order, payment);
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {

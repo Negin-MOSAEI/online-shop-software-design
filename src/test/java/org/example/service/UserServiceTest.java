@@ -16,7 +16,9 @@ class UserServiceTest {
     void setUp() {
         userService = new UserService(
                 new org.example.infrastructure.persistence.memory.InMemoryUserRepository(),
-                new org.example.infrastructure.persistence.memory.InMemoryAddressRepository()
+                new org.example.infrastructure.persistence.memory.InMemoryAddressRepository(),
+                new org.example.security.PasswordHasher(),
+                new org.example.infrastructure.id.UuidGenerator()
         );
     }
 

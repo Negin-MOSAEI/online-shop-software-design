@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Review;
 import org.example.model.vo.ReviewContent;
 import org.example.repository.ReviewRepository;
@@ -14,6 +14,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class JdbcReviewRepository implements ReviewRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcReviewRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public void save(Review review) {
@@ -28,7 +37,7 @@ public class JdbcReviewRepository implements ReviewRepository {
                 VALUES (?, ?, ?, ?, ?, ?)
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, review.getId());
@@ -63,7 +72,7 @@ public class JdbcReviewRepository implements ReviewRepository {
 
         List<Review> reviews = new ArrayList<>();
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, productId.trim());

@@ -15,30 +15,33 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 public class UserService {
 
     private final UserRepository userRepository;
     private final AddressRepository addressRepository;
     private final Map<String, String> resetTokens = new HashMap<>();
-    private final org.example.security.PasswordHasher passwordHasher =
-            new org.example.security.PasswordHasher();
+    private final org.example.security.PasswordEncoder passwordEncoder;
+    private final org.example.service.port.IdGenerator idGenerator;
 
     private User currentUser;
 
 
     public UserService(
             UserRepository userRepository,
-            AddressRepository addressRepository
+            AddressRepository addressRepository,
+            org.example.security.PasswordEncoder passwordEncoder,
+            org.example.service.port.IdGenerator idGenerator
     ) {
-        if (userRepository == null || addressRepository == null) {
+        if (userRepository == null || addressRepository == null || passwordEncoder == null || idGenerator == null) {
             throw new IllegalArgumentException(
                     "Repositories cannot be null.");
         }
 
         this.userRepository = userRepository;
         this.addressRepository = addressRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.idGenerator = idGenerator;
     }
 
     public User register(
@@ -72,7 +75,7 @@ public class UserService {
         }
 
         User user = new User(
-                UUID.randomUUID().toString(),
+                idGenerator.generate(),
                 fullName,
                 contact,
                 hashPassword(password),
@@ -111,7 +114,7 @@ public class UserService {
         }
 
         // Upgrade legacy SHA-256 hashes after a successful login.
-        if (passwordHasher.needsUpgrade(user.getPasswordHash())) {
+        if (passwordEncoder.needsUpgrade(user.getPasswordHash())) {
             user.changePasswordHash(hashPassword(password));
             userRepository.update(user);
         }
@@ -189,7 +192,7 @@ public class UserService {
             return Optional.empty();
         }
 
-        String token = UUID.randomUUID().toString();
+        String token = idGenerator.generate();
         resetTokens.put(token, result.get().getId());
         return Optional.of(token);
     }
@@ -313,11 +316,11 @@ public class UserService {
                     "Password must be at least 8 characters.");
         }
 
-        return passwordHasher.hash(password);
+        return passwordEncoder.hash(password);
     }
 
     private boolean verifyPassword(String password, String stored) {
-        return passwordHasher.verify(password, stored);
+        return passwordEncoder.verify(password, stored);
     }
 }
 

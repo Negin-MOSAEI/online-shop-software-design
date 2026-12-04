@@ -33,19 +33,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class JdbcPaymentRepositoryTest {
 
     private final PaymentRepository paymentRepository =
-            new JdbcPaymentRepository();
+            new JdbcPaymentRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final OrderRepository orderRepository =
-            new JdbcOrderRepository();
+            new JdbcOrderRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final JdbcUserRepository userRepository =
-            new JdbcUserRepository();
+            new JdbcUserRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final JdbcCategoryRepository categoryRepository =
-            new JdbcCategoryRepository();
+            new JdbcCategoryRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final JdbcProductRepository productRepository =
-            new JdbcProductRepository();
+            new JdbcProductRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private String userId;
     private String categoryId;

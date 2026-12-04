@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Product;
 import org.example.model.exception.DomainException;
 import org.example.model.vo.StockChange;
@@ -13,6 +13,15 @@ import java.sql.Timestamp;
 
 public class JdbcProductInventoryRepository
         implements ProductInventoryRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcProductInventoryRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     private static final String INSERT_PRODUCT = """
             INSERT INTO products (
@@ -37,7 +46,7 @@ public class JdbcProductInventoryRepository
 
         validate(product, initialStockChange);
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {

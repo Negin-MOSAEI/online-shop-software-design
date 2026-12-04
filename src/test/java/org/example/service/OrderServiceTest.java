@@ -37,31 +37,31 @@ import static org.junit.jupiter.api.Assertions.*;
 class OrderServiceTest {
 
     private final JdbcUserRepository userRepository =
-            new JdbcUserRepository();
+            new JdbcUserRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final JdbcAddressRepository addressRepository =
-            new JdbcAddressRepository();
+            new JdbcAddressRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final JdbcCategoryRepository categoryRepository =
-            new JdbcCategoryRepository();
+            new JdbcCategoryRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final JdbcProductRepository productRepository =
-            new JdbcProductRepository();
+            new JdbcProductRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final JdbcCartRepository cartRepository =
-            new JdbcCartRepository();
+            new JdbcCartRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final OrderRepository orderRepository =
-            new JdbcOrderRepository();
+            new JdbcOrderRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final PaymentRepository paymentRepository =
-            new JdbcPaymentRepository();
+            new JdbcPaymentRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final JdbcCheckoutRepository checkoutRepository =
-            new JdbcCheckoutRepository();
+            new JdbcCheckoutRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final JdbcPaymentConfirmationRepository paymentConfirmationRepository =
-            new JdbcPaymentConfirmationRepository();
+            new JdbcPaymentConfirmationRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private UserService userService;
     private CategoryService categoryService;
@@ -85,7 +85,9 @@ class OrderServiceTest {
 
         userService = new UserService(
                 userRepository,
-                addressRepository
+                addressRepository,
+                new org.example.security.PasswordHasher(),
+                new org.example.infrastructure.id.UuidGenerator()
         );
 
         categoryService = new CategoryService(categoryRepository);
@@ -93,17 +95,19 @@ class OrderServiceTest {
         productService = new ProductService(
                 categoryService,
                 productRepository,
-                new org.example.infrastructure.persistence.jdbc.JdbcReviewRepository(),
-                new org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository(),
-                new org.example.infrastructure.persistence.jdbc.JdbcProductInventoryRepository(),
-                new org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository(),
-                orderRepository::hasUserPurchasedProduct
+                new org.example.infrastructure.persistence.jdbc.JdbcReviewRepository(new org.example.infrastructure.persistence.EnvConnectionProvider()),
+                new org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository(new org.example.infrastructure.persistence.EnvConnectionProvider()),
+                new org.example.infrastructure.persistence.jdbc.JdbcProductInventoryRepository(new org.example.infrastructure.persistence.EnvConnectionProvider()),
+                new org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository(new org.example.infrastructure.persistence.EnvConnectionProvider()),
+                orderRepository::hasUserPurchasedProduct,
+                new org.example.infrastructure.id.UuidGenerator()
         );
 
         cartService = new CartService(
                 userService,
                 productService,
-                cartRepository
+                cartRepository,
+                new org.example.infrastructure.id.UuidGenerator()
         );
 
         orderService = new OrderService(
@@ -113,7 +117,8 @@ class OrderServiceTest {
                 checkoutRepository,
                 orderRepository,
                 paymentRepository,
-                paymentConfirmationRepository
+                paymentConfirmationRepository,
+                new org.example.infrastructure.id.UuidGenerator()
         );
 
         // Create and log in a test customer.

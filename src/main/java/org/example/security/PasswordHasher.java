@@ -6,7 +6,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 
-public class PasswordHasher {
+public class PasswordHasher implements PasswordEncoder {
 
     private static final int ITERATIONS = 600_000;
     private static final int SALT_LENGTH = 16;

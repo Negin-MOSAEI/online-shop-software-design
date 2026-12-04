@@ -21,10 +21,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class JdbcAddressRepositoryTest {
 
     private final JdbcAddressRepository addressRepository =
-            new JdbcAddressRepository();
+            new JdbcAddressRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private final JdbcUserRepository userRepository =
-            new JdbcUserRepository();
+            new JdbcUserRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     private String userId;
 

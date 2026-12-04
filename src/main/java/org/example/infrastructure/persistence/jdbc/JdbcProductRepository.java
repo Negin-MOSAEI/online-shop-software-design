@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Product;
 import org.example.model.vo.Money;
 import org.example.repository.ProductRepository;
@@ -15,6 +15,15 @@ import java.util.List;
 import java.util.Optional;
 
 public class JdbcProductRepository implements ProductRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcProductRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     private static final String SELECT_COLUMNS = """
             id, category_id, name, description, brand,
@@ -33,7 +42,7 @@ public class JdbcProductRepository implements ProductRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             bindProduct(statement, product);
@@ -48,7 +57,7 @@ public class JdbcProductRepository implements ProductRepository {
     public Optional<Product> findById(String id) {
         String sql = "SELECT " + SELECT_COLUMNS + " FROM products WHERE id = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, id);
@@ -73,7 +82,7 @@ public class JdbcProductRepository implements ProductRepository {
 
         List<Product> products = new ArrayList<>();
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet result = statement.executeQuery()) {
 
@@ -114,7 +123,7 @@ public class JdbcProductRepository implements ProductRepository {
                 WHERE id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try (PreparedStatement statement = connection.prepareStatement(sql)) {

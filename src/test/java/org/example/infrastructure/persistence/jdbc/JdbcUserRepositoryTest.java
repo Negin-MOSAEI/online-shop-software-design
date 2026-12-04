@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class JdbcUserRepositoryTest {
 
     private final JdbcUserRepository repository =
-            new JdbcUserRepository();
+            new JdbcUserRepository(new org.example.infrastructure.persistence.EnvConnectionProvider());
 
     @Test
     void shouldSaveAndFindUser() throws Exception {

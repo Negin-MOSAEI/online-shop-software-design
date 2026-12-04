@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Product;
 import org.example.model.exception.DomainException;
 import org.example.model.vo.StockChange;
@@ -15,12 +15,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class JdbcStockChangeRepository implements StockChangeRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcStockChangeRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public void changeStock(Product product, StockChange change) {
         validateProductAndChange(product, change);
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {
@@ -64,7 +73,7 @@ public class JdbcStockChangeRepository implements StockChangeRepository {
             throw new DomainException("Stock change cannot be null.");
         }
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             insertChange(connection, change);
         } catch (SQLException e) {
             throw new IllegalStateException(
@@ -85,7 +94,7 @@ public class JdbcStockChangeRepository implements StockChangeRepository {
 
         List<StockChange> changes = new ArrayList<>();
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, productId);

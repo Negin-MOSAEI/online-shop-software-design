@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.User;
 import org.example.model.enums.UserRole;
 import org.example.model.vo.ContactInfo;
@@ -17,6 +17,15 @@ import java.util.Optional;
 import java.util.Locale;
 
 public class JdbcUserRepository implements UserRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcUserRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public void save(User user) {
@@ -28,7 +37,7 @@ public class JdbcUserRepository implements UserRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, user.getId());
@@ -77,7 +86,7 @@ public class JdbcUserRepository implements UserRepository {
                 WHERE %s = ?
                 """.formatted(column);
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, value);
@@ -115,7 +124,7 @@ public class JdbcUserRepository implements UserRepository {
         String sql = "SELECT EXISTS (SELECT 1 FROM users WHERE "
                 + column + " = ?)";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, value);
@@ -141,7 +150,7 @@ public class JdbcUserRepository implements UserRepository {
 
         List<User> users = new ArrayList<>();
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet result = statement.executeQuery()) {
 
@@ -168,7 +177,7 @@ public class JdbcUserRepository implements UserRepository {
                 WHERE id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, user.getFullName());
@@ -193,7 +202,7 @@ public class JdbcUserRepository implements UserRepository {
     public void deleteById(String id) {
         String sql = "DELETE FROM users WHERE id = ?";
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, id);

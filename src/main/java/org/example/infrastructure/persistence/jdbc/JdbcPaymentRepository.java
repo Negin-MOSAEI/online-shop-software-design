@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Payment;
 import org.example.model.enums.PaymentStatus;
 import org.example.model.exception.ValidationException;
@@ -18,6 +18,15 @@ import java.util.List;
 import java.util.Optional;
 
 public class JdbcPaymentRepository implements PaymentRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcPaymentRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public void save(Payment payment) {
@@ -37,7 +46,7 @@ public class JdbcPaymentRepository implements PaymentRepository {
                 VALUES (?, ?, ?, ?)
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {
@@ -87,7 +96,7 @@ public class JdbcPaymentRepository implements PaymentRepository {
                 WHERE order_id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, orderId.trim());
@@ -141,7 +150,7 @@ public class JdbcPaymentRepository implements PaymentRepository {
                 ON CONFLICT (payment_id, transaction_id) DO NOTHING
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {

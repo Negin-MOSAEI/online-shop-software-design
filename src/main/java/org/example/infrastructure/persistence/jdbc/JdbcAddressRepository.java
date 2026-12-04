@@ -1,7 +1,7 @@
 
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.vo.Address;
 import org.example.repository.AddressRepository;
 
@@ -13,6 +13,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class JdbcAddressRepository implements AddressRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcAddressRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public List<Address> findByUserId(String userId) {
@@ -26,7 +35,7 @@ public class JdbcAddressRepository implements AddressRepository {
 
         List<Address> addresses = new ArrayList<>();
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, userId);
@@ -56,7 +65,7 @@ public class JdbcAddressRepository implements AddressRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {
@@ -111,7 +120,7 @@ public class JdbcAddressRepository implements AddressRepository {
                 WHERE id = ? AND user_id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {
@@ -165,7 +174,7 @@ public class JdbcAddressRepository implements AddressRepository {
                 WHERE id = ? AND user_id = ?
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {
@@ -219,7 +228,7 @@ public class JdbcAddressRepository implements AddressRepository {
 
     @Override
     public void setDefault(String userId, String addressId) {
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {

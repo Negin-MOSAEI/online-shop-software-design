@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Cart;
 import org.example.model.exception.ValidationException;
 import org.example.model.vo.CartItem;
@@ -15,6 +15,15 @@ import java.util.List;
 import java.util.Optional;
 
 public class JdbcCartRepository implements CartRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcCartRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public Optional<Cart> findByUserId(String userId) {
@@ -35,7 +44,7 @@ public class JdbcCartRepository implements CartRepository {
                 ORDER BY product_id
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection();
+        try (Connection connection = connectionProvider.getConnection();
              PreparedStatement cartStatement =
                      connection.prepareStatement(findCartSql)) {
 
@@ -104,7 +113,7 @@ public class JdbcCartRepository implements CartRepository {
                 VALUES (?, ?, ?)
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {

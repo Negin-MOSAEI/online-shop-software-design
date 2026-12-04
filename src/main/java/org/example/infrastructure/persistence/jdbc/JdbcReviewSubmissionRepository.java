@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Review;
 import org.example.model.exception.DomainException;
 import org.example.repository.ReviewSubmissionRepository;
@@ -13,6 +13,15 @@ import java.sql.Timestamp;
 
 public class JdbcReviewSubmissionRepository
         implements ReviewSubmissionRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcReviewSubmissionRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public void saveReviewAndUpdateRating(Review review) {
@@ -20,7 +29,7 @@ public class JdbcReviewSubmissionRepository
             throw new DomainException("Review cannot be null.");
         }
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {

@@ -20,7 +20,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 public class ProductService {
 
@@ -34,6 +33,7 @@ public class ProductService {
 
     private final CategoryService categoryService;
     private final ProductRepository productRepository;
+    private final org.example.service.port.IdGenerator idGenerator;
 
     public ProductService(
             CategoryService categoryService,
@@ -42,7 +42,8 @@ public class ProductService {
             org.example.repository.StockChangeRepository stockChangeRepository,
             org.example.repository.ProductInventoryRepository productInventoryRepository,
             org.example.repository.ReviewSubmissionRepository reviewSubmissionRepository,
-            ProductPurchaseVerifier purchaseVerifier) {
+            ProductPurchaseVerifier purchaseVerifier,
+            org.example.service.port.IdGenerator idGenerator) {
 
         if (categoryService == null
                 || productRepository == null
@@ -50,7 +51,8 @@ public class ProductService {
                 || stockChangeRepository == null
                 || productInventoryRepository == null
                 || reviewSubmissionRepository == null
-                || purchaseVerifier == null) {
+                || purchaseVerifier == null
+                || idGenerator == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
@@ -61,6 +63,7 @@ public class ProductService {
         this.productInventoryRepository = productInventoryRepository;
         this.reviewSubmissionRepository = reviewSubmissionRepository;
         this.purchaseVerifier = purchaseVerifier;
+        this.idGenerator = idGenerator;
     }
 
     public void addProduct(Product product) {
@@ -309,7 +312,7 @@ public class ProductService {
         ReviewContent content = new ReviewContent(rating, comment);
 
         Review review = new Review(
-                UUID.randomUUID().toString(),
+                idGenerator.generate(),
                 user.getId(),
                 product.getId(),
                 content

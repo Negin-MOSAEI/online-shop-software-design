@@ -22,7 +22,6 @@ import org.example.repository.PaymentConfirmationRepository;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 public class OrderService {
 
@@ -33,6 +32,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentConfirmationRepository paymentConfirmationRepository;
+    private final org.example.service.port.IdGenerator idGenerator;
 
     public OrderService(
             UserService userService,
@@ -41,7 +41,8 @@ public class OrderService {
             CheckoutRepository checkoutRepository,
             OrderRepository orderRepository,
             PaymentRepository paymentRepository,
-            PaymentConfirmationRepository paymentConfirmationRepository
+            PaymentConfirmationRepository paymentConfirmationRepository,
+            org.example.service.port.IdGenerator idGenerator
     ) {
         if (userService == null
                 || cartService == null
@@ -49,7 +50,8 @@ public class OrderService {
                 || checkoutRepository == null
                 || orderRepository == null
                 || paymentRepository == null
-                || paymentConfirmationRepository == null) {
+                || paymentConfirmationRepository == null
+                || idGenerator == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
@@ -60,6 +62,7 @@ public class OrderService {
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
         this.paymentConfirmationRepository = paymentConfirmationRepository;
+        this.idGenerator = idGenerator;
     }
 
     // US 20 & US 22: Start checkout and calculate final amount by system
@@ -125,7 +128,7 @@ public class OrderService {
             ));
         }
 
-        String orderId = UUID.randomUUID().toString();
+        String orderId = idGenerator.generate();
 
         Order order = new Order(
                 orderId,
@@ -135,7 +138,7 @@ public class OrderService {
         );
 
         Payment payment = new Payment(
-                UUID.randomUUID().toString(),
+                idGenerator.generate(),
                 order.getId(),
                 order.getTotalAmount()
         );
@@ -165,7 +168,7 @@ public class OrderService {
         }
 
         String gatewayTxId =
-                "TX-" + UUID.randomUUID().toString()
+                "TX-" + idGenerator.generate()
                         .substring(0, 8).toUpperCase();
 
         return verifyPayment(

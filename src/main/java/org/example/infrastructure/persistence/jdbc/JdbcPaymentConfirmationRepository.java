@@ -1,6 +1,6 @@
 package org.example.infrastructure.persistence.jdbc;
 
-import org.example.infrastructure.persistence.DatabaseConnection;
+import org.example.infrastructure.persistence.ConnectionProvider;
 import org.example.model.entity.Order;
 import org.example.model.entity.Payment;
 import org.example.model.exception.ValidationException;
@@ -14,6 +14,15 @@ import java.sql.Timestamp;
 
 public class JdbcPaymentConfirmationRepository
         implements PaymentConfirmationRepository {
+    private final ConnectionProvider connectionProvider;
+
+    public JdbcPaymentConfirmationRepository(ConnectionProvider connectionProvider) {
+        if (connectionProvider == null) {
+            throw new IllegalArgumentException(
+                    "Connection provider cannot be null.");
+        }
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public void confirmPayment(Payment payment, Order order) {
@@ -47,7 +56,7 @@ public class JdbcPaymentConfirmationRepository
                 WHERE id = ? AND status = 'PENDING'
                 """;
 
-        try (Connection connection = DatabaseConnection.getConnection()) {
+        try (Connection connection = connectionProvider.getConnection()) {
             connection.setAutoCommit(false);
 
             try {

@@ -8,28 +8,31 @@ import org.example.model.vo.Money;
 import org.example.repository.CartRepository;
 
 import java.util.List;
-import java.util.UUID;
 
 public class CartService {
 
     private final CartRepository cartRepository;
     private final UserService userService;
     private final ProductService productService;
+    private final org.example.service.port.IdGenerator idGenerator;
 
     public CartService(
             UserService userService,
             ProductService productService,
-            CartRepository cartRepository) {
+            CartRepository cartRepository,
+            org.example.service.port.IdGenerator idGenerator) {
 
         if (userService == null
                 || productService == null
-                || cartRepository == null) {
+                || cartRepository == null
+                || idGenerator == null) {
             throw new DomainException("Dependencies cannot be null.");
         }
 
         this.userService = userService;
         this.productService = productService;
         this.cartRepository = cartRepository;
+        this.idGenerator = idGenerator;
     }
 
     public void addProduct(String productId, int quantity) {
@@ -139,7 +142,7 @@ public class CartService {
         return cartRepository.findByUserId(userId)
                 .orElseGet(() -> {
                     Cart cart = new Cart(
-                            UUID.randomUUID().toString(),
+                            idGenerator.generate(),
                             userId
                     );
 

@@ -29,42 +29,57 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
         InputReader input = new InputReader(scanner);
         ConsolePrinter printer = new ConsolePrinter();
+        org.example.infrastructure.persistence.ConnectionProvider connectionProvider =
+                new org.example.infrastructure.persistence.EnvConnectionProvider();
 
-        UserRepository userRepository = new JdbcUserRepository();
-        AddressRepository addressRepository = new JdbcAddressRepository();
-        OrderRepository orderRepository = new JdbcOrderRepository();
-        PaymentRepository paymentRepository = new JdbcPaymentRepository();
+        UserRepository userRepository = new JdbcUserRepository(connectionProvider);
+        AddressRepository addressRepository = new JdbcAddressRepository(connectionProvider);
+        OrderRepository orderRepository = new JdbcOrderRepository(connectionProvider);
+        PaymentRepository paymentRepository = new JdbcPaymentRepository(connectionProvider);
+
+        org.example.service.port.IdGenerator idGenerator =
+                new org.example.infrastructure.id.UuidGenerator();
+
+        org.example.security.PasswordEncoder passwordEncoder =
+                new org.example.security.PasswordHasher();
 
         UserService userService = new UserService(
-                userRepository, addressRepository);
+                userRepository,
+                addressRepository,
+                passwordEncoder,
+                idGenerator
+        );
 
         CategoryService categoryService =
-                new CategoryService(new JdbcCategoryRepository());
+                new CategoryService(new JdbcCategoryRepository(connectionProvider));
 
         ProductService productService = new ProductService(
                 categoryService,
-                new JdbcProductRepository(),
-                new org.example.infrastructure.persistence.jdbc.JdbcReviewRepository(),
-                new org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository(),
-                new org.example.infrastructure.persistence.jdbc.JdbcProductInventoryRepository(),
-                new org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository(),
-                orderRepository::hasUserPurchasedProduct
+                new JdbcProductRepository(connectionProvider),
+                new org.example.infrastructure.persistence.jdbc.JdbcReviewRepository(connectionProvider),
+                new org.example.infrastructure.persistence.jdbc.JdbcStockChangeRepository(connectionProvider),
+                new org.example.infrastructure.persistence.jdbc.JdbcProductInventoryRepository(connectionProvider),
+                new org.example.infrastructure.persistence.jdbc.JdbcReviewSubmissionRepository(connectionProvider),
+                orderRepository::hasUserPurchasedProduct,
+                idGenerator
         );
 
         CartService cartService = new CartService(
                 userService,
                 productService,
-                new JdbcCartRepository()
+                new JdbcCartRepository(connectionProvider),
+                idGenerator
         );
 
         OrderService orderService = new OrderService(
                 userService,
                 cartService,
                 productService,
-                new JdbcCheckoutRepository(),
+                new JdbcCheckoutRepository(connectionProvider),
                 orderRepository,
                 paymentRepository,
-                new JdbcPaymentConfirmationRepository()
+                new JdbcPaymentConfirmationRepository(connectionProvider),
+                idGenerator
         );
 
         seedInitialData(
