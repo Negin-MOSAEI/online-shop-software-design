@@ -136,4 +136,24 @@ class InMemoryUserRepositoryTest {
                 () -> repository.save(createUser())
         );
     }
+
+    @Test
+    void findByIdsShouldReturnIndependentCopiesAndIgnoreUnknownIds() {
+        InMemoryUserRepository repository =
+                new InMemoryUserRepository();
+
+        repository.save(createUser());
+
+        var found = repository.findByIds(
+                java.util.List.of("missing-user", "user-1", "user-1")
+        );
+
+        assertEquals(1, found.size());
+        assertEquals("user-1", found.get(0).getId());
+
+        found.get(0).deactivate();
+
+        assertTrue(repository.findById("user-1").orElseThrow().isActive());
+        assertTrue(repository.findByIds(java.util.List.of()).isEmpty());
+    }
 }

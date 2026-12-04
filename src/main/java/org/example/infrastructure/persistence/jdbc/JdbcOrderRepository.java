@@ -16,6 +16,8 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 
 public class JdbcOrderRepository implements OrderRepository {
@@ -145,11 +147,11 @@ public class JdbcOrderRepository implements OrderRepository {
         }
 
         String sql = """
-                SELECT id
+                SELECT %s
                 FROM orders
                 WHERE user_id = ?
                 ORDER BY created_at DESC
-                """;
+                """.formatted(ORDER_COLUMNS);
 
         try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -167,10 +169,10 @@ public class JdbcOrderRepository implements OrderRepository {
     @Override
     public List<Order> findAll() {
         String sql = """
-                SELECT id
+                SELECT %s
                 FROM orders
                 ORDER BY created_at DESC
-                """;
+                """.formatted(ORDER_COLUMNS);
 
         try (Connection connection = connectionProvider.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -254,19 +256,63 @@ public class JdbcOrderRepository implements OrderRepository {
             Connection connection,
             PreparedStatement statement) throws SQLException {
 
+        List<OrderData> orderDataList = new ArrayList<>();
         List<String> orderIds = new ArrayList<>();
 
         try (ResultSet result = statement.executeQuery()) {
             while (result.next()) {
-                orderIds.add(result.getString("id"));
+                String orderId = result.getString("id");
+                orderIds.add(orderId);
+
+                orderDataList.add(new OrderData(
+                        orderId,
+                        result.getString("user_id"),
+                        new Money(result.getBigDecimal("total_amount")),
+                        OrderStatus.valueOf(result.getString("status")),
+                        result.getTimestamp("created_at").toLocalDateTime(),
+                        new ShippingAddress(
+                                result.getString("recipient_name"),
+                                result.getString("phone_number"),
+                                result.getString("province"),
+                                result.getString("city"),
+                                result.getString("street"),
+                                result.getString("postal_code")
+                        )
+                ));
             }
         }
 
+        if (orderIds.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, List<OrderItem>> itemsByOrderId =
+                findOrderItemsForOrders(connection, orderIds);
+
         List<Order> orders = new ArrayList<>();
 
-        for (String orderId : orderIds) {
-            findOrderById(connection, orderId)
-                    .ifPresent(orders::add);
+        for (OrderData data : orderDataList) {
+            List<OrderItem> items = itemsByOrderId.getOrDefault(
+                    data.id(),
+                    List.of()
+            );
+
+            Order order = new Order(
+                    data.id(),
+                    data.userId(),
+                    items,
+                    data.shippingAddress(),
+                    data.createdAt(),
+                    data.status()
+            );
+
+            if (order.getTotalAmount().compareTo(data.totalAmount()) != 0) {
+                throw new IllegalStateException(
+                        "Stored order total does not match its items: "
+                                + data.id());
+            }
+
+            orders.add(order);
         }
 
         return orders;
@@ -327,6 +373,51 @@ public class JdbcOrderRepository implements OrderRepository {
         return Optional.of(order);
     }
 
+    private Map<String, List<OrderItem>> findOrderItemsForOrders(
+            Connection connection,
+            List<String> orderIds) throws SQLException {
+
+        String placeholders = String.join(
+                ", ",
+                java.util.Collections.nCopies(orderIds.size(), "?")
+        );
+
+        String sql = """
+                SELECT order_id, product_id, product_name, unit_price, quantity
+                FROM order_items
+                WHERE order_id IN (%s)
+                ORDER BY order_id, id
+                """.formatted(placeholders);
+
+        Map<String, List<OrderItem>> itemsByOrderId = new LinkedHashMap<>();
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < orderIds.size(); i++) {
+                statement.setString(i + 1, orderIds.get(i));
+            }
+
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    String orderId = result.getString("order_id");
+
+                    OrderItem item = new OrderItem(
+                            result.getString("product_id"),
+                            result.getString("product_name"),
+                            new Money(result.getBigDecimal("unit_price")),
+                            result.getInt("quantity")
+                    );
+
+                    itemsByOrderId
+                            .computeIfAbsent(
+                                    orderId,
+                                    ignored -> new ArrayList<>())
+                            .add(item);
+                }
+            }
+        }
+
+        return itemsByOrderId;
+    }
     private List<OrderItem> findOrderItems(
             Connection connection, String orderId) throws SQLException {
 
@@ -356,4 +447,13 @@ public class JdbcOrderRepository implements OrderRepository {
 
         return items;
     }
-}
+
+    private record OrderData(
+            String id,
+            String userId,
+            Money totalAmount,
+            OrderStatus status,
+            java.time.LocalDateTime createdAt,
+            ShippingAddress shippingAddress
+    ) {
+    }}

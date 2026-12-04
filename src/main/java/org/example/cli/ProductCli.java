@@ -14,6 +14,7 @@ import org.example.service.ReviewService;
 import org.example.service.ProductAdminService;
 import org.example.service.UserService;
 import java.util.List;
+import java.util.Map;
 
 public class ProductCli {
 
@@ -196,14 +197,31 @@ public class ProductCli {
             printer.printMessage("No reviews submitted for this product yet.");
             return;
         }
-        for (Review review : reviews) {
-            String authorName = "Customer";
-            if (userService != null) {
-                try {
-                    authorName = userService.findById(review.getUserId()).getFullName();
-                } catch (RuntimeException ignored) {
-                }
+        Map<String, User> authors = Map.of();
+
+        if (userService != null) {
+            List<String> userIds = reviews.stream()
+                    .map(Review::getUserId)
+                    .filter(userId -> userId != null && !userId.isBlank())
+                    .distinct()
+                    .toList();
+
+            try {
+                authors = userService.findByIds(userIds);
+            } catch (RuntimeException ignored) {
+                // Reviews remain visible even if author lookup fails.
             }
+        }
+
+        for (Review review : reviews) {
+            User author = review.getUserId() == null
+                    ? null
+                    : authors.get(review.getUserId());
+
+            String authorName = author == null
+                    ? "Customer"
+                    : author.getFullName();
+
             printer.printSeparator();
             printer.printMessage("Reviewer: " + authorName
                     + " | Rating: " + review.getContent().getRating() + "/5"

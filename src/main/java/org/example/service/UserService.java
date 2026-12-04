@@ -1,6 +1,9 @@
 package org.example.service;
 
 import org.example.model.entity.User;
+
+import java.util.Collection;
+import java.util.Map;
 import org.example.model.enums.UserRole;
 import org.example.model.vo.Address;
 import org.example.repository.AddressRepository;
@@ -93,6 +96,10 @@ public class UserService {
 
     public User findById(String userId) {
         return profileService.findById(userId);
+    }
+
+    public Map<String, User> findByIds(Collection<String> userIds) {
+        return profileService.findByIds(userIds);
     }
 
     public User findByEmail(String email) {

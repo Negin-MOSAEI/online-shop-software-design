@@ -3,7 +3,10 @@ package org.example.infrastructure.persistence.memory;
 import org.example.model.entity.User;
 import org.example.repository.UserRepository;
 
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -26,6 +29,20 @@ public class InMemoryUserRepository implements UserRepository {
     public Optional<User> findById(String id) {
         return Optional.ofNullable(users.get(id))
                 .map(InMemoryUserRepository::copy);
+    }
+
+    @Override
+    public List<User> findByIds(Collection<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+
+        Set<String> requestedIds = new HashSet<>(ids);
+
+        return users.values().stream()
+                .filter(user -> requestedIds.contains(user.getId()))
+                .map(InMemoryUserRepository::copy)
+                .toList();
     }
 
     @Override

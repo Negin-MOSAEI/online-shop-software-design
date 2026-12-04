@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -126,4 +127,43 @@ void shouldUpdateAndDeleteUser() throws Exception {
         repository.deleteById(userId);
     }
 }
+
+    @Test
+    void shouldFindUsersByMultipleIds() throws Exception {
+        String firstId = UUID.randomUUID().toString();
+        String secondId = UUID.randomUUID().toString();
+
+        User first = new User(
+                firstId,
+                "First Batch User",
+                new ContactInfo("batch-first-" + firstId + "@example.com", null),
+                "test-password-hash",
+                UserRole.CUSTOMER
+        );
+
+        User second = new User(
+                secondId,
+                "Second Batch User",
+                new ContactInfo("batch-second-" + secondId + "@example.com", null),
+                "test-password-hash",
+                UserRole.CUSTOMER
+        );
+
+        try {
+            repository.save(first);
+            repository.save(second);
+
+            List<User> found = repository.findByIds(
+                    List.of(firstId, secondId, "missing-user-id")
+            );
+
+            assertEquals(2, found.size());
+            assertTrue(found.stream().anyMatch(user -> user.getId().equals(firstId)));
+            assertTrue(found.stream().anyMatch(user -> user.getId().equals(secondId)));
+            assertTrue(repository.findByIds(List.of()).isEmpty());
+        } finally {
+            repository.deleteById(firstId);
+            repository.deleteById(secondId);
+        }
+    }
 }

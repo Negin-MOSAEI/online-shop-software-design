@@ -12,6 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Locale;
@@ -59,6 +60,57 @@ public class JdbcUserRepository implements UserRepository {
     @Override
     public Optional<User> findById(String id) {
         return findByField("id", id);
+    }
+
+    @Override
+    public List<User> findByIds(Collection<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+
+        List<String> normalizedIds = ids.stream()
+                .filter(id -> id != null && !id.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
+
+        if (normalizedIds.isEmpty()) {
+            return List.of();
+        }
+
+        String placeholders = String.join(
+                ", ",
+                java.util.Collections.nCopies(normalizedIds.size(), "?")
+        );
+
+        String sql = """
+                SELECT id, full_name, email, phone_number,
+                       password_hash, role, created_at, active
+                FROM users
+                WHERE id IN (%s)
+                """.formatted(placeholders);
+
+        List<User> users = new ArrayList<>();
+
+        try (Connection connection = connectionProvider.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            for (int i = 0; i < normalizedIds.size(); i++) {
+                statement.setString(i + 1, normalizedIds.get(i));
+            }
+
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    users.add(mapUser(result));
+                }
+            }
+
+            return users;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Could not retrieve users by IDs.", e);
+        }
     }
 
     @Override

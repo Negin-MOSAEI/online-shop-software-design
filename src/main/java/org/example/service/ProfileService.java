@@ -8,7 +8,10 @@ import org.example.model.vo.ContactInfo;
 import org.example.repository.AddressRepository;
 import org.example.repository.UserRepository;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -41,6 +44,20 @@ public class ProfileService {
 
         loadAddresses(user);
         return user;
+    }
+
+    public Map<String, User> findByIds(Collection<String> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<String, User> usersById = new LinkedHashMap<>();
+
+        for (User user : userRepository.findByIds(userIds)) {
+            usersById.put(user.getId(), user);
+        }
+
+        return usersById;
     }
 
     public User findByEmail(String email) {
