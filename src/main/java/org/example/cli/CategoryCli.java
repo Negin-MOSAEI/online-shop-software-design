@@ -3,20 +3,20 @@ package org.example.cli;
 import org.example.model.entity.Category;
 import org.example.model.entity.Product;
 import org.example.service.CategoryService;
-import org.example.service.ProductService;
+import org.example.service.CatalogService;
 import java.util.List;
 
 public class CategoryCli {
 
     private final CategoryService categoryService;
-    private final ProductService productService;
+    private final CatalogService catalogService;
     private final InputReader input;
     private final ConsolePrinter printer;
 
-    public CategoryCli(CategoryService categories, ProductService products,
+    public CategoryCli(CategoryService categories, CatalogService products,
                        InputReader input, ConsolePrinter printer) {
         this.categoryService = categories;
-        this.productService = products;
+        this.catalogService = products;
         this.input = input;
         this.printer = printer;
     }
@@ -32,7 +32,7 @@ public class CategoryCli {
             try {
                 switch (input.readInt("Choose: ")) {
                     case 1: displayCategories(categoryService.getAllCategories()); break;
-                    case 2: displayProducts(productService.getProductsByCategory(
+                    case 2: displayProducts(catalogService.getProductsByCategory(
                                 input.readLine("Category ID: "))); break;
                     case 0: running = false; break;
                     default: printer.printError("Invalid option.");

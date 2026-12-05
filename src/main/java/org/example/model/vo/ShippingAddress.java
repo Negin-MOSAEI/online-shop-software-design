@@ -15,12 +15,37 @@ public final class ShippingAddress {
         if (address == null) {
             throw new ValidationException("Address cannot be null.");
         }
+
         this.recipientName = address.getRecipientName();
         this.phoneNumber = address.getPhoneNumber();
         this.province = address.getProvince();
         this.city = address.getCity();
         this.street = address.getStreet();
         this.postalCode = address.getPostalCode();
+    }
+
+    // Used when restoring a shipping snapshot from persistent storage.
+    public ShippingAddress(
+            String recipientName,
+            String phoneNumber,
+            String province,
+            String city,
+            String street,
+            String postalCode) {
+
+        this.recipientName = requireText(recipientName, "Recipient name");
+        this.phoneNumber = requireText(phoneNumber, "Phone number");
+        this.province = requireText(province, "Province");
+        this.city = requireText(city, "City");
+        this.street = requireText(street, "Street");
+        this.postalCode = requireText(postalCode, "Postal code");
+    }
+
+    private static String requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new ValidationException(field + " cannot be empty.");
+        }
+        return value.trim();
     }
 
     public String getRecipientName() { return recipientName; }

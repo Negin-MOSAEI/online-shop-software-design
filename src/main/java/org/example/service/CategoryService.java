@@ -2,46 +2,69 @@ package org.example.service;
 
 import org.example.model.entity.Category;
 import org.example.model.exception.DomainException;
-import java.util.LinkedHashMap;
+import org.example.model.exception.ConflictException;
+import org.example.model.exception.NotFoundException;
+import org.example.repository.CategoryRepository;
+
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 public class CategoryService {
 
-    private final Map<String, Category> categoriesById = new LinkedHashMap<>();
+    private final CategoryRepository categoryRepository;
+
+
+    public CategoryService(CategoryRepository categoryRepository) {
+        if (categoryRepository == null) {
+            throw new DomainException("CategoryRepository cannot be null.");
+        }
+
+        this.categoryRepository = categoryRepository;
+    }
 
     public void addCategory(Category category) {
         if (category == null) {
             throw new DomainException("Category cannot be null.");
         }
-        if (categoriesById.putIfAbsent(category.getId(), category) != null) {
-            throw new DomainException("Category already exists.");
+
+        if (categoryRepository.findById(category.getId()).isPresent()) {
+            throw new ConflictException("Category already exists.");
         }
+
+        categoryRepository.save(category);
     }
 
     public Category getCategoryById(String id) {
-        Category category = categoriesById.get(id);
-        if (category == null || !category.isActive()) {
-            throw new DomainException("Category not found.");
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Category not found."));
+
+        if (!category.isActive()) {
+            throw new NotFoundException("Category not found.");
         }
+
         return category;
     }
 
     public Optional<Category> findCategoryById(String id) {
-        return Optional.ofNullable(categoriesById.get(id));
+        return categoryRepository.findById(id);
     }
 
     public List<Category> getAllCategories() {
-        return categoriesById.values().stream().filter(Category::isActive).toList();
+        return categoryRepository.findAll().stream()
+                .filter(Category::isActive)
+                .toList();
     }
 
     public void setCategoryActive(String id, boolean active) {
-        Category category = categoriesById.get(id);
-        if (category == null) {
-            throw new DomainException("Category not found.");
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Category not found."));
+
+        if (active) {
+            category.activate();
+        } else {
+            category.deactivate();
         }
-        if (active) category.activate();
-        else category.deactivate();
+
+        categoryRepository.update(category);
     }
 }

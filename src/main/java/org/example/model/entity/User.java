@@ -21,30 +21,41 @@ public class User {
     private final UserRole role;
     private boolean active = true;
 
-    public User(String id, String fullName, ContactInfo contactInfo,
-                String passwordHash, UserRole role) {
-        if (id == null || id.isBlank()) {
-            throw new ValidationException("User ID cannot be empty.");
-        }
-        if (fullName == null || fullName.isBlank()) {
-            throw new ValidationException("Full name cannot be empty.");
-        }
-        if (contactInfo == null) {
-            throw new ValidationException("Contact info cannot be null.");
-        }
-        if (passwordHash == null || passwordHash.isBlank()) {
-            throw new ValidationException("Password hash cannot be empty.");
-        }
-        if (role == null) {
-            throw new ValidationException("Role cannot be null.");
-        }
-        this.id = id.trim();
-        this.fullName = fullName.trim();
-        this.contactInfo = contactInfo;
-        this.passwordHash = passwordHash;
-        this.role = role;
-        this.createdAt = LocalDateTime.now();
+public User(String id, String fullName, ContactInfo contactInfo,
+            String passwordHash, UserRole role) {
+    this(id, fullName, contactInfo, passwordHash, role,
+            LocalDateTime.now());
+}
+
+public User(String id, String fullName, ContactInfo contactInfo,
+            String passwordHash, UserRole role, LocalDateTime createdAt) {
+
+    if (id == null || id.isBlank()) {
+        throw new ValidationException("User ID cannot be empty.");
     }
+    if (fullName == null || fullName.isBlank()) {
+        throw new ValidationException("Full name cannot be empty.");
+    }
+    if (contactInfo == null) {
+        throw new ValidationException("Contact info cannot be null.");
+    }
+    if (passwordHash == null || passwordHash.isBlank()) {
+        throw new ValidationException("Password hash cannot be empty.");
+    }
+    if (role == null) {
+        throw new ValidationException("Role cannot be null.");
+    }
+    if (createdAt == null) {
+        throw new ValidationException("Creation date cannot be null.");
+    }
+
+    this.id = id.trim();
+    this.fullName = fullName.trim();
+    this.contactInfo = contactInfo;
+    this.passwordHash = passwordHash;
+    this.role = role;
+    this.createdAt = createdAt;
+}
 
     public void editProfile(String name, ContactInfo contact) {
         if (name == null || name.isBlank()) {
