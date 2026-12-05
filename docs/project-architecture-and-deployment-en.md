@@ -1,395 +1,590 @@
-# Online Shop — Project Architecture, Components, and Deployment Guide
+# Architectural Evolution and SOLID Refactoring
 
-**Document status:** December 4, 2026  
-**Primary technology stack:** Java 17, Maven, PostgreSQL, and JDBC  
-**Application entry point:** `org.example.Main`
+## 1. Architectural Overview
 
-> This document reflects the project structure and changes reviewed during the development conversation up to this date. Where the exact Maven packaging configuration or database schema/migration script location has not been verified, that limitation is explicitly identified rather than guessed.
+The application follows a layered structure that separates user interaction, application logic, domain concepts, persistence contracts, and infrastructure implementations.
 
----
+| Component | Responsibility |
+|---|---|
+| CLI | Handles user interaction and delegates operations to application services |
+| Service | Coordinates use cases, business rules, and authorization |
+| Model | Represents domain entities, value objects, enums, and domain exceptions |
+| Repository | Defines persistence contracts required by application services |
+| Infrastructure | Provides concrete technical implementations |
+| Config | Constructs and connects application dependencies |
 
-## 1. Overview and High-Level Architecture
+### 1.1 High-Level Architecture
 
-This project is a Java-based online shop. Its current user interface is a command-line interface (CLI). Application and business logic live in service classes. Data access is defined through repository interfaces, with JDBC/PostgreSQL implementations used by the running application.
+```mermaid
+flowchart TB
+    CLI["CLI Layer"]
+    Services["Application Services"]
+    Domain["Domain Model"]
+    Contracts["Repository Interfaces"]
+    Ports["Service Ports"]
+    Infrastructure["Infrastructure Implementations"]
+    JDBC["JDBC Repositories"]
+    Memory["In-Memory Repositories"]
+    Database[("PostgreSQL")]
+    Config["AppConfig<br/>Composition Root"]
 
-The main dependency flow is:
+    CLI --> Services
+    Services --> Domain
+    Services --> Contracts
+    Services --> Ports
+    Contracts -. implemented by .-> JDBC
+    Contracts -. implemented by .-> Memory
+    JDBC --> Database
+    Config -. wires dependencies .-> CLI
+    Config -. wires dependencies .-> Services
+    Config -. selects implementations .-> JDBC
+```
+
+The diagram illustrates the main architectural boundaries. It does not imply that every service depends on every repository or that all repository implementations are used simultaneously.
+
+### 1.2 Dependency Direction
+
+Application services depend on repository interfaces rather than directly constructing or using JDBC repository implementations.
+
+Infrastructure provides concrete implementations of those contracts. The composition root selects and supplies the implementations.
+
+This reduces coupling between application logic and persistence technology and makes it possible to test services with alternative repository implementations.
+
+## 2. Package Responsibilities
+
+The following structure reflects the current source code.
 
 ```text
-CLI (Presentation)
-        |
-        v
-Services (Application / Business Logic)
-        |
-        v
-Repository Interfaces
-        |
-        v
-JDBC Repository Implementations
-        |
-        v
-PostgreSQL
+org.example
+├── Main.java
+├── cli/
+├── config/
+├── infrastructure/
+│   ├── bootstrap/
+│   ├── id/
+│   ├── payment/
+│   └── persistence/
+│       ├── jdbc/
+│       └── memory/
+├── model/
+│   ├── entity/
+│   ├── enums/
+│   ├── exception/
+│   └── vo/
+├── repository/
+├── security/
+└── service/
+    └── port/
 ```
 
-The domain model contains entities, enums, and value objects. Infrastructure classes implement technical concerns such as database connections, ID generation, and payment gateway integration.
+### 2.1 CLI
 
-### Important: database selection
+The `cli` package contains the presentation and interaction components:
 
-- **Normal application runtime:** uses `Jdbc...Repository` implementations and connects to PostgreSQL.
-- **Unit tests:** can inject `InMemory...Repository` implementations directly into services.
-- **Services:** should depend on repository interfaces, not on JDBC or in-memory implementation classes.
+- `MainMenuCli`
+- `UserCli`
+- `ProductCli`
+- `CategoryCli`
+- `CartCli`
+- `OrderCli`
+- `InputReader`
+- `ConsolePrinter`
+- `MenuItem`
 
-In-memory repositories are therefore not a fallback database for normal application execution. They are retained for fast, isolated, and controlled tests.
+These components handle input and output and delegate application operations to services. Business rules are kept outside the CLI classes.
 
----
+`MenuItem` represents menu actions and supports a more extensible menu structure.
 
-## 2. Source Layout and Package Responsibilities
+### 2.2 Configuration
 
-The main known structure under `src/main/java/org/example` is:
+The `config` package contains `AppConfig`, which acts as the composition root.
 
-```text
-src/
-├── main/
-│   └── java/org/example/
-│       ├── Main.java
-│       ├── config/
-│       │   └── AppConfig.java
-│       ├── cli/
-│       │   ├── MainMenuCli.java
-│       │   ├── UserCli.java
-│       │   ├── ProductCli.java
-│       │   ├── CategoryCli.java
-│       │   ├── CartCli.java
-│       │   ├── OrderCli.java
-│       │   ├── InputReader.java
-│       │   └── ConsolePrinter.java
-│       ├── infrastructure/
-│       │   ├── bootstrap/
-│       │   │   └── DemoDataSeeder.java
-│       │   ├── id/
-│       │   │   └── UuidGenerator.java
-│       │   ├── payment/
-│       │   │   └── SimulatedPaymentGateway.java
-│       │   └── persistence/
-│       │       ├── DatabaseConnection.java
-│       │       ├── ConnectionProvider.java
-│       │       ├── EnvConnectionProvider.java
-│       │       └── jdbc/
-│       │           ├── JdbcUserRepository.java
-│       │           ├── JdbcAddressRepository.java
-│       │           ├── JdbcCategoryRepository.java
-│       │           ├── JdbcProductRepository.java
-│       │           ├── JdbcCartRepository.java
-│       │           ├── JdbcOrderRepository.java
-│       │           ├── JdbcPaymentRepository.java
-│       │           └── other JDBC implementations
-│       ├── model/
-│       │   ├── entity/
-│       │   ├── enums/
-│       │   ├── exception/
-│       │   └── vo/
-│       ├── repository/
-│       ├── security/
-│       └── service/
-│           └── port/
-└── test/
-    └── java/org/example/
-        ├── infrastructure/
-        ├── model/
-        └── service/
-```
+Its `createMainMenu(...)` method constructs infrastructure dependencies, repository implementations, services, and CLI components, then connects them into the application object graph.
 
-This is an architectural overview and lists representative files; it is not intended to be a complete inventory of every class.
+### 2.3 Service Layer
 
-### `Main` and `AppConfig`
+The `service` package contains application-level operations and coordination.
 
-- `Main` is the application entry point. It initializes the `Scanner`, `InputReader`, and `ConsolePrinter`, obtains the main menu from `AppConfig`, and starts the CLI.
-- `AppConfig.createMainMenu(...)` acts as the **Composition Root**. It creates the runtime repository implementations, infrastructure dependencies, services, and CLI objects, then wires them together.
-- In the current runtime configuration, JDBC repositories are selected. Unit tests select in-memory implementations within the tests themselves.
+| Area | Components |
+|---|---|
+| Accounts | `UserService`, `AuthService`, `ProfileService`, `AddressService`, `PasswordResetService`, `SessionContext` |
+| Catalog | `CatalogService`, `CategoryService`, `ProductAdminService` |
+| Inventory | `InventoryService`, `ProductPurchaseVerifier` |
+| Cart | `CartService` |
+| Orders | `OrderService`, `CheckoutService`, `OrderAdminService`, `OrderCancellationService` |
+| Payments | `PaymentService` |
+| Reviews | `ReviewService` |
+| Authorization | `AuthorizationPolicy` |
 
-### CLI layer
+The decomposition reduces the concentration of unrelated operations in large service classes.
 
-CLI classes handle input, output, menu navigation, and interaction with the user. They should delegate business rules and application operations to services rather than implementing those rules themselves.
+Some services coordinate other services. In particular, `OrderService` acts as a facade/coordinator for checkout, payment, and order administration operations.
 
-### Service layer
+### 2.4 Domain Model
 
-Services implement use cases and business rules. Important service classes include:
+The `model` package contains the application's domain concepts.
 
-- **Users and accounts:** `UserService`, `AuthService`, `ProfileService`, `AddressService`, `PasswordResetService`, and `SessionContext`
-- **Products and catalog:** `CatalogService`, `InventoryService`, `ReviewService`, `ProductAdminService`, and `CategoryService`
-- **Cart and orders:** `CartService`, `OrderService`, `CheckoutService`, `PaymentService`, `OrderAdminService`, and `OrderCancellationService`
-- **Authorization and purchase verification:** `AuthorizationPolicy` and `ProductPurchaseVerifier`
+**Entities — `model.entity`**
 
-Some higher-level services retain coordinator or facade responsibilities so that the CLI can invoke related operations through a simpler interface.
+- `User`
+- `Product`
+- `Category`
+- `Cart`
+- `Order`
+- `Payment`
+- `Review`
 
-### Repository layer
+**Value Objects — `model.vo`**
 
-Repository interfaces define the contracts for data access. Examples include `UserRepository`, `ProductRepository`, `CategoryRepository`, `CartRepository`, `OrderRepository`, and `PaymentRepository`.
+- `Address`
+- `CartItem`
+- `ContactInfo`
+- `Money`
+- `OrderItem`
+- `PaymentTransaction`
+- `ProductFilter`
+- `ReviewContent`
+- `ShippingAddress`
+- `StockChange`
 
-JDBC implementations live under `infrastructure.persistence.jdbc`. In-memory implementations are used by tests to provide fast, isolated, and controllable data access.
+**Enums — `model.enums`**
 
-### Domain model and security
+- `OrderStatus`
+- `PaymentStatus`
+- `ProductSortOption`
+- `UserRole`
 
-- `model.entity`: domain entities such as User, Product, Category, Cart, and Order.
-- `model.vo`: value objects such as Address, ContactInfo, and Money.
-- `model.enums`: domain roles, statuses, and other enumerated values.
-- `model.exception`: domain and validation exceptions, including typed exceptions.
-- `security`: password hashing abstractions and implementations, including `PasswordEncoder` and `PasswordHasher`.
-- `service.port`: dependency contracts such as `IdGenerator`.
+**Domain Exceptions — `model.exception`**
 
-### PostgreSQL connection infrastructure
+- `DomainException`
+- `ConflictException`
+- `NotFoundException`
+- `UnauthorizedException`
+- `ValidationException`
 
-`ConnectionProvider` defines how a JDBC connection is obtained. `EnvConnectionProvider` delegates to `DatabaseConnection`, which reads connection settings from environment variables. JDBC repositories use this provider, avoiding repeated connection-creation logic inside each repository.
+Keeping these concepts in the domain model makes business state and domain-level rules more explicit.
 
----
+### 2.5 Repository Contracts
 
-## 3. Database
+The `repository` package defines the interfaces used by application services to access persisted data.
 
-The reported development and test database is PostgreSQL, named `online_shop`. The currently reported schema contains these 12 tables:
+The current contracts include:
 
-1. `users`
-2. `user_addresses`
-3. `categories`
-4. `products`
-5. `carts`
-6. `cart_items`
-7. `orders`
-8. `order_items`
-9. `payments`
-10. `payment_transactions`
-11. `reviews`
-12. `stock_changes`
+- `AddressRepository`
+- `CancellationRepository`
+- `CartRepository`
+- `CategoryRepository`
+- `CheckoutRepository`
+- `OrderRepository`
+- `PaymentConfirmationRepository`
+- `PaymentRepository`
+- `ProductInventoryRepository`
+- `ProductRepository`
+- `ReviewRepository`
+- `ReviewSubmissionRepository`
+- `StockChangeRepository`
+- `UserRepository`
 
-**Important:** The exact names and locations of the DDL or migration files were not established in the information reviewed for this document. When deploying to a fresh database, locate and apply the schema-creation scripts that are actually present in the repository. Creating an empty database alone is not sufficient. If the repository does not contain a deployable schema script, DDL matching the current application version must be prepared before deployment.
+These interfaces describe the operations required by the application without exposing JDBC implementation details.
 
-### Example database and application-user creation
+### 2.6 Infrastructure
 
-Run the following as a PostgreSQL administrator. Replace the example password with a strong secret:
+The `infrastructure` package contains technical implementations.
 
-```sql
-CREATE USER online_shop_app WITH PASSWORD 'REPLACE_WITH_STRONG_PASSWORD';
-CREATE DATABASE online_shop OWNER online_shop_app;
-```
+| Package | Responsibility |
+|---|---|
+| `bootstrap` | Demo-data initialization |
+| `id` | Identifier generation |
+| `payment` | Simulated payment gateway |
+| `persistence` | Connection abstractions and database configuration |
+| `persistence.jdbc` | JDBC repository implementations |
+| `persistence.memory` | In-memory repository implementations |
 
-After applying the schema, make sure the application user has the permissions required to read and write the tables and use any sequences. The exact grants depend on the schema ownership and how the DDL is applied.
+The JDBC and in-memory repositories provide alternative implementations of repository contracts.
 
----
+The current application configuration explicitly selects JDBC implementations. In-memory implementations are available for tests and other scenarios where an in-memory repository is appropriate; they are not an automatic fallback when the database is unavailable.
 
-## 4. Runtime and Deployment Prerequisites
+### 2.7 Security and Ports
 
-- JDK 17
-- A Maven version compatible with the project
-- PostgreSQL (version 19 was reported in the development environment)
-- Network access from the application host to PostgreSQL
-- The project database schema, matching the version of the application being deployed
+The `security` package contains:
 
-Check the installed tool versions in the target environment:
+- `PasswordEncoder`
+- `PasswordHasher`
 
-```powershell
-java -version
-mvn -version
-```
+The `service.port` package contains abstractions for selected infrastructure capabilities:
 
----
+- `IdGenerator`
+- `PaymentGateway`
 
-## 5. Environment Configuration
+These abstractions allow application components to depend on contracts rather than specific technical implementations.
 
-`DatabaseConnection` reads the following environment variables:
+## 3. Architectural Evolution: Before vs. After
 
-| Variable | Purpose | Example |
+The refactoring work progressively reorganized the existing codebase. The objective was to reduce coupling, improve responsibility boundaries, and make dependencies more explicit without replacing the application's entire structure.
+
+### 3.1 Before and After Comparison
+
+| Concern | Before | After |
 |---|---|---|
-| `DB_URL` | JDBC database URL | `jdbc:postgresql://localhost:5432/online_shop` |
-| `DB_USER` | Database username | `online_shop_app` |
-| `DB_PASSWORD` | Database user's password | Secret value |
+| Application configuration | Dependency construction was more distributed | Dependency construction is centralized in `AppConfig` |
+| User responsibilities | Many account-related operations were concentrated in a large `UserService` | Responsibilities are separated into authentication, profile, address, password-reset, and session components |
+| Product responsibilities | A large `ProductService` handled several different concerns | Catalog, inventory, product administration, and reviews have separate services |
+| Order responsibilities | Several order-related concerns were concentrated in order handling | Checkout, payment, administration, and cancellation have dedicated components |
+| Persistence dependencies | Some services relied on in-memory defaults | Infrastructure implementations are explicitly supplied |
+| Authorization | Authorization checks were distributed across operations | Shared authorization decisions are handled through `AuthorizationPolicy` |
+| Error handling | More generic exception handling | More specific domain and persistence exception types |
+| Repository testing | Less explicit verification of in-memory repository contracts | Additional contract and defensive-copying tests |
+| Database access | Application logic had less explicit infrastructure boundaries | Repository interfaces separate application logic from JDBC implementations |
 
-Example PowerShell configuration (valid only for the current terminal session):
+### 3.2 Service Decomposition
 
-```powershell
-$env:DB_URL = "jdbc:postgresql://localhost:5432/online_shop"
-$env:DB_USER = "online_shop_app"
-$env:DB_PASSWORD = "REPLACE_WITH_STRONG_PASSWORD"
+One of the main changes was splitting large services into smaller components.
+
+The product-related responsibilities were separated into:
+
+- `CatalogService`
+- `InventoryService`
+- `ProductAdminService`
+- `ReviewService`
+
+The user-related responsibilities were separated into:
+
+- `AuthService`
+- `ProfileService`
+- `AddressService`
+- `PasswordResetService`
+- `SessionContext`
+
+Order-related responsibilities were separated into:
+
+- `CheckoutService`
+- `PaymentService`
+- `OrderAdminService`
+- `OrderCancellationService`
+
+`OrderService` remains as a facade/coordinator for the related order operations.
+
+This decomposition improves cohesion: each service has a more focused purpose and a smaller set of reasons to change.
+
+### 3.3 Centralized Dependency Construction
+
+The creation of repositories, services, and CLI components was centralized in `AppConfig`.
+
+This separates object construction from application entry-point logic and makes the selected implementations visible in one place.
+
+### 3.4 Explicit Infrastructure Dependencies
+
+Dependencies such as connection providers, ID generators, password encoders, and payment gateways are supplied through constructors or application configuration.
+
+This reduces hidden dependencies and makes components easier to instantiate with alternative implementations during testing.
+
+## 4. SOLID Principles in Practice
+
+The refactoring applies SOLID principles as practical design guidelines. The examples below describe implemented design decisions; they do not imply that every class is perfectly compliant with every principle.
+
+### 4.1 Single Responsibility Principle (SRP)
+
+The Single Responsibility Principle encourages a class to have one primary responsibility and one main reason to change.
+
+The service decomposition provides concrete examples:
+
+- Catalog operations are separated from inventory management.
+- Product administration is separated from catalog queries.
+- Authentication is separated from profile and address management.
+- Password reset is separated from general account operations.
+- Checkout, payment, order administration, and cancellation are represented by distinct components.
+
+For example, changes to inventory operations can primarily be handled in `InventoryService` rather than modifying a large service that also handles catalog queries and product administration.
+
+This improves cohesion and reduces the impact of unrelated changes.
+
+### 4.2 Open/Closed Principle (OCP)
+
+The Open/Closed Principle encourages designs that allow selected behaviors to be extended without repeatedly modifying central control structures.
+
+Examples in the current implementation include:
+
+**Product sorting**
+
+`ProductSortOption` provides comparator-based sorting behavior. Adding or adjusting sorting options can be organized around the sorting abstraction instead of scattering sorting logic across catalog operations.
+
+**Menu composition**
+
+`MenuItem` represents menu actions and supports composing menu entries without concentrating all menu behavior in a large conditional structure.
+
+**Repository implementations**
+
+Repository interfaces allow alternative persistence implementations to be introduced without requiring application services to depend on concrete repository classes.
+
+These mechanisms improve extensibility in the areas where they are applied.
+
+### 4.3 Liskov Substitution Principle (LSP)
+
+The Liskov Substitution Principle requires implementations of an abstraction to preserve the behavioral expectations of that abstraction.
+
+JDBC and in-memory repositories are designed to implement the same repository contracts. This allows application components to work with an implementation through its interface rather than depending on a specific storage mechanism.
+
+Repository contract tests and defensive-copying tests help verify consistent behavior. They provide evidence for substitutability, although they do not constitute a formal proof of LSP compliance for every implementation.
+
+### 4.4 Interface Segregation Principle (ISP)
+
+The Interface Segregation Principle encourages focused interfaces rather than large interfaces that force clients to depend on unrelated operations.
+
+The repository contracts and service ports are separated by responsibility.
+
+Examples include:
+
+- `CancellationRepository`
+- `CheckoutRepository`
+- `PaymentConfirmationRepository`
+- `ProductInventoryRepository`
+- `PaymentGateway`
+- `IdGenerator`
+
+For example, `PaymentGateway` exposes payment initiation as a focused contract, while cancellation persistence is represented by a separate `CancellationRepository`.
+
+This allows components to depend on the specific operations they require.
+
+### 4.5 Dependency Inversion Principle (DIP)
+
+The Dependency Inversion Principle encourages high-level application logic to depend on abstractions rather than concrete infrastructure implementations.
+
+Examples in the current design include:
+
+- Repository interfaces separate services from JDBC repository classes.
+- `ConnectionProvider` abstracts database connection acquisition.
+- `PasswordEncoder` abstracts password hashing.
+- `IdGenerator` abstracts identifier generation.
+- `PaymentGateway` abstracts payment initiation.
+
+`AppConfig` connects these abstractions to concrete implementations during application construction.
+
+This keeps infrastructure choices outside the core application service logic.
+
+## 5. Dependency Injection and Composition Root
+
+The application uses constructor-based dependency injection.
+
+### 5.1 Main Responsibilities
+
+`Main` has a deliberately small responsibility:
+
+- Create `Scanner`.
+- Construct `InputReader`.
+- Construct `ConsolePrinter`.
+- Request the main menu from `AppConfig`.
+- Start the menu.
+- Close the input resource.
+
+It does not manually construct the repository and service graph.
+
+### 5.2 AppConfig Responsibilities
+
+`AppConfig.createMainMenu(...)` is the composition root.
+
+It constructs and connects:
+
+**Infrastructure dependencies**
+
+- `ConnectionProvider` through `EnvConnectionProvider`
+- `UuidGenerator`
+- `PasswordHasher`
+- `SimulatedPaymentGateway`
+
+**Repository implementations**
+
+- JDBC user and address repositories
+- JDBC product and category repositories
+- JDBC cart and order repositories
+- JDBC payment and payment-confirmation repositories
+- JDBC review and inventory repositories
+- JDBC checkout and cancellation repositories
+
+**Application services**
+
+- Account-related services
+- Catalog and inventory services
+- Cart and order services
+- Payment and review services
+- Authorization policy
+
+**CLI components**
+
+- User, product, category, cart, and order CLI components
+- Main menu
+
+The resulting object graph is assembled in one explicit location.
+
+### 5.3 Benefits
+
+Centralized construction provides several benefits:
+
+- Concrete implementations are selected in one place.
+- Application entry-point code remains small.
+- Dependencies are visible and easier to trace.
+- Services can be instantiated independently in tests.
+- Infrastructure implementation changes have a more localized impact.
+
+## 6. Repository Abstraction and Persistence Separation
+
+Repository interfaces define the data operations required by the application.
+
+```text
+repository/
+    UserRepository.java
+    ProductRepository.java
+    OrderRepository.java
+    ...
+
+infrastructure/persistence/
+    jdbc/
+        JdbcUserRepository.java
+        JdbcProductRepository.java
+        JdbcOrderRepository.java
+        ...
+    memory/
+        InMemoryUserRepository.java
+        InMemoryProductRepository.java
+        InMemoryCategoryRepository.java
+        ...
 ```
 
-Do not put real credentials in Git, source code, public sample files, or project reports. On a server, provide these values through secure operating-system or service configuration, or a secrets-management system.
+This separation has two important effects.
 
-### Demo data
+First, application services can depend on repository contracts instead of JDBC details.
 
-The seeder is invoked through `DemoDataSeeder.seedIfEnabled(...)` and runs only when explicitly enabled:
+Second, alternative implementations can be used in tests without changing the service's public dependency type.
 
-```powershell
-$env:SEED_DEMO_DATA = "true"
-$env:DEMO_ADMIN_PASSWORD = "REPLACE_WITH_ADMIN_PASSWORD"
-$env:DEMO_CUSTOMER_PASSWORD = "REPLACE_WITH_CUSTOMER_PASSWORD"
-```
+The in-memory repositories are not selected automatically at runtime. The current `AppConfig` explicitly constructs JDBC implementations for the application configuration.
 
-- `SEED_DEMO_DATA=true` requests that demo data be seeded.
-- Demo administrator and customer passwords must be supplied through the environment; do not hard-code them.
-- Demo seeding should normally remain disabled in Production.
-- `DEMO_MODE` is a separate CLI setting used for demo-related behavior, including the display of password-reset tokens. Do not confuse it with `SEED_DEMO_DATA`. Do not enable Demo Mode in a real production environment.
+## 7. Business Rules and Consistency Improvements
 
-In the current implementation, password-reset tokens have a limited lifetime of 15 minutes and are single-use.
+### 7.1 Order Status Transitions
 
----
+Order status transitions are constrained by rules in the `Order` domain entity.
 
-## 6. Build and Run on Windows PowerShell
+This prevents arbitrary status changes that could otherwise allow invalid order lifecycle operations.
 
-Run commands from the repository root.
+The rules are covered by dedicated order tests.
 
-Run the test suite:
+### 7.2 Order Cancellation
 
-```powershell
-mvn clean test
-```
+Cancellation is separated into `OrderCancellationService` and `CancellationRepository`.
 
-The project contains both in-memory unit tests and JDBC/repository tests. For the complete test suite, the database environment variables must point to a **test database** with a schema compatible with the code. Never run tests against the Production database.
+The JDBC cancellation implementation coordinates the related database changes in one database transaction:
 
-Build the Maven package:
+- Checks the order state.
+- Prevents repeated cancellation from restoring stock more than once.
+- Restores product stock.
+- Records inventory changes.
+- Updates payment records when a successful payment requires a refund record.
+- Updates the order status.
+- Commits the transaction or rolls it back if an operation fails.
 
-```powershell
-mvn clean package
-```
+The repository implementation performs these database operations using a single database connection and transaction.
 
-To copy runtime dependencies alongside the compiled classes:
+**Important limitation:** the refund operation currently updates payment records in the database. It is a simulated/database-recorded refund, not a real refund request sent to an external bank or payment provider.
 
-```powershell
-mvn dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/dependency
-```
+A database transaction cannot guarantee atomicity across an external payment provider. A future real payment integration would require additional failure handling and consistency mechanisms.
 
-After building, run the application from the project root using this classpath:
+### 7.3 Authorization
 
-```powershell
-java -cp "target/classes;target/dependency/*" org.example.Main
-```
+`AuthorizationPolicy` centralizes authorization decisions used by relevant application services.
 
-This command puts the compiled classes and runtime libraries on the classpath. PostgreSQL environment variables must be configured before running it.
+This reduces duplicated authorization logic and makes access-control rules easier to maintain consistently.
 
-To run the application from an IDE, select `org.example.Main` as the Main Class and configure the environment variables in the Run Configuration.
+### 7.4 Typed Exceptions
 
-### Inspect build output
+The application uses specific exception types for different failure categories:
 
-```powershell
-Get-ChildItem .\target
-Get-ChildItem .\target\dependency
-```
+- `ValidationException`
+- `NotFoundException`
+- `ConflictException`
+- `UnauthorizedException`
+- `PersistenceException`
 
-If the desired deliverable is a single executable JAR that can be launched with `java -jar`, the Maven packaging and executable Manifest configuration in `pom.xml` must be inspected and, if necessary, added. The classpath-based command above does not depend on such a configuration.
+This makes error classification more explicit than relying exclusively on generic exceptions.
 
----
+## 8. Performance and Maintainability Improvements
 
-## 7. Server Deployment Notes
+### 8.1 Purchase Verification
 
-Suggested deployment sequence:
+`OrderRepository.hasUserPurchasedProduct(userId, productId)` uses an existence-oriented query when the application only needs to know whether a user has purchased a product.
 
-1. Install JDK 17 and prepare the Java runtime environment.
-2. Create a dedicated PostgreSQL database and application user.
-3. Apply the schema compatible with the same application version.
-4. Configure `DB_URL`, `DB_USER`, and `DB_PASSWORD` in the service environment.
-5. Run the build and tests in CI or a pre-release environment.
-6. Transfer the build output and runtime dependencies to the server.
-7. Launch `org.example.Main` with the appropriate classpath.
-8. Verify the database connection and execute the main CLI scenarios.
-9. Keep demo seeding and Demo Mode disabled in the Production environment.
+The JDBC implementation uses SQL `EXISTS`, avoiding retrieval of complete order data for this check.
 
-The current application is an interactive CLI. For a stable background-service deployment, decide how console input and output will be handled in the target environment. Running the application in an environment without an interactive terminal may not provide a usable experience.
+### 8.2 Batch Data Retrieval
 
-### Pre-deployment checklist
+Batch fetching was introduced for order items and review authors in relevant repository and service operations.
 
-- [ ] The target machine has JDK 17.
-- [ ] PostgreSQL is reachable.
-- [ ] The database schema matches the application version.
-- [ ] The database user has only the required permissions.
-- [ ] No secrets are committed to Git.
-- [ ] The full test suite passes against a test database.
-- [ ] `SEED_DEMO_DATA` is not enabled in Production.
-- [ ] `DEMO_MODE` is not enabled in Production.
-- [ ] Runtime output and logs have been checked.
+This reduces repeated database queries in those read paths.
 
----
+### 8.3 Defensive Copying
 
-## 8. Completed Refactoring and Improvements
+Selected in-memory repository implementations use defensive copying to prevent callers from unintentionally changing stored objects through shared references.
 
-The following are the main changes confirmed during the development process.
+Additional tests verify this behavior for relevant repositories.
 
-### Dependency management and architecture
+### 8.4 Extensible Sorting and Menus
 
-- Removed service default constructors that created in-memory repositories internally; dependencies are injected from outside.
-- Injected `PasswordEncoder`, `IdGenerator`, and `ConnectionProvider` instead of directly constructing infrastructure dependencies inside services and repositories.
-- Split user and product responsibilities into more focused services.
-- Introduced `AuthorizationPolicy` to centralize authorization checks.
-- Moved runtime dependency-graph creation into `AppConfig` and simplified `Main`.
+`ProductSortOption` provides comparator-based sorting behavior.
 
-### Orders, payments, and inventory
+`MenuItem` represents menu actions and supports a more composable menu structure.
 
-- Separated checkout, payment, and order-administration responsibilities.
-- Defined order state-transition rules.
-- Restores stock when an order is cancelled, with transaction handling and protection against repeated execution.
-- Performs a refund in the applicable cancellation flow for an already-paid order, using the current payment gateway implementation.
-- Avoids unintentionally overwriting counters and concurrently maintained product values during product updates.
+These changes reduce the need to place every behavior in centralized conditional logic.
 
-### Extensibility and contracts
+## 9. Testing Strategy and Evidence
 
-- Replaced sorting-selection branching with a strategy/comparator-based design.
-- Introduced `MenuItem` to make the main menu easier to extend.
-- Improved copying and data isolation in in-memory repositories.
-- Added contract tests for selected in-memory repository behaviors.
+The test suite includes domain, service, repository, and persistence-related tests.
 
-### Performance
+| Test area | Purpose |
+|---|---|
+| Domain tests | Verify entity and value-object rules, including order status transitions |
+| Service tests | Verify application behavior, validation, authorization, and use-case outcomes |
+| Repository tests | Verify persistence operations and repository-specific behavior |
+| In-memory contract tests | Check that in-memory implementations respect repository expectations |
+| Defensive-copying tests | Verify that stored objects are not unintentionally exposed through shared references |
+| JDBC tests | Exercise database-backed repository behavior |
+| Regression tests | Protect previously implemented behavior while responsibilities are refactored |
 
-- Uses an SQL `EXISTS` query to verify whether a user has purchased a product.
-- Batch-fetches order items when listing multiple orders, instead of issuing a separate query for every order.
-- Batch-fetches review authors to reduce N+1 queries when displaying product reviews.
+The test strategy supports the architectural changes by checking both business behavior and selected implementation contracts.
 
-### Error handling and security
+No claim of complete test coverage or formal verification is made.
 
-- Introduced typed exceptions such as NotFound, Conflict, and Unauthorized.
-- Introduced `PersistenceException` for JDBC-layer failures.
-- Moved demo data creation into `DemoDataSeeder` and removed reliance on hard-coded demo passwords.
-- Limited password-reset token lifetime and made tokens single-use.
-- Separated demo-token display behavior through `DEMO_MODE`.
+## 10. Refactoring Commit Evidence
 
-### Tests
+The following commits document the main steps of the architectural evolution.
 
-Tests have been added for multiple services and repositories, including Cart, Catalog, Category, domain models, orders, users, and JDBC/in-memory repositories. The latest full `mvn clean test` run after adding `AppConfig` was reported as successful by the user.
+| Commit | Change |
+|---|---|
+| `0587fa3` | `refactor: remove in-memory defaults from services` |
+| `d321d00` | `refactor: inject infrastructure dependencies` |
+| `a56be44` | `refactor: split product service responsibilities` |
+| `cbd910c` | `refactor: split user service responsibilities` |
+| `0ef1148` | `refactor: centralize authorization policy` |
+| `a0871fb` | `refactor: split checkout payment and order services` |
+| `cef8b15` | `feat: enforce order status transition rules` |
+| `4bf97fe` | `fix: restore stock and refund payments on order cancellation` |
+| `444d3a5` | `refactor: make sorting and menus extensible` |
+| `15a51e9` | `test: enforce in-memory repository contracts` |
+| `a2f84f5` | `perf: optimize product purchase verification` |
+| `2101d98` | `perf: batch order items and review authors` |
+| `a0860fb` | `refactor: introduce typed domain and persistence exceptions` |
+| `b5ee99a` | `security: secure demo seeding and password reset tokens` |
+| `4a25f90` | `fix: normalize address deletion and test service behavior` |
+| `efbd14f` | `test: cover cart catalog and category services` |
+| `269095c` | `refactor: centralize application dependency configuration` |
 
----
+These commits provide a traceable history of the refactoring work, from dependency injection and service decomposition to testing, consistency, and configuration improvements.
 
-## 9. Current Status and Items Requiring Final Verification
+## 11. Remaining Architectural Limitations
 
-Based on the latest command outputs reported in the conversation:
+The current architecture has several areas that could be improved in future iterations:
 
-- The last explicitly confirmed commit before the `AppConfig` change was `efbd14f`, with message `test: cover cart catalog and category services`.
-- `AppConfig.java` was then created and `Main.java` was simplified.
-- The initial missing import for `IdGenerator` was fixed.
-- The full test suite after that correction was reported as successful.
-- The commit containing the `AppConfig` changes has not yet been confirmed in the conversation. Before release, inspect `git status` and the Git history.
-- `.vscode/` had previously appeared as an untracked directory. Do not add it to the repository unless there is an explicit reason to do so.
+1. **External payment integration:** payment initiation is represented through a `PaymentGateway` abstraction, but the current implementation is simulated. A production integration would need provider-specific error handling and reconciliation.
+2. **External refund consistency:** cancellation records refund state in the database. If refunds are later performed through an external provider, a reliable cross-system workflow will be needed. A transactional outbox or another durable retry mechanism may be appropriate.
+3. **Repository contract completeness:** contract tests cover selected in-memory repository behavior. Extending shared contract tests across all implementations would provide stronger evidence of consistent behavior.
+4. **Service boundary review:** as the application grows, service responsibilities and coordination boundaries should be reviewed to prevent new large, multi-purpose services from emerging.
+5. **Transaction boundary consistency:** database transaction ownership should remain explicit for use cases that update multiple related records.
 
-The following should be verified directly in the repository before final release:
-
-1. The exact location and names of SQL or migration files, and the order in which they must be applied.
-2. The PostgreSQL JDBC dependency version and final dependency configuration in `pom.xml`.
-3. Whether `pom.xml` already configures an executable JAR and Manifest.
-4. The Git status after the `AppConfig` change and whether the corresponding commit has been created.
-5. Whether JDBC tests pass against a clean test database initialized with the delivered schema.
-
----
-
-## 10. Useful Maintenance Commands
-
-```powershell
-# Check Git status
-git status --short
-
-# Run all tests
-mvn clean test
-
-# Build the Maven package
-mvn clean package
-
-# Inspect build output
-Get-ChildItem .\target
-
-# Show the latest commit
-git log -1 --oneline
-```
-
-**End of document**
+These are future improvement opportunities, not claims that the current implementation already provides those capabilities.
